@@ -50,7 +50,7 @@ Toshkentdagi PADARKA UZ sovg'alar do'koni ([Instagram](https://www.instagram.com
 | 3 | Dizayn tizimi | Egasi tasdiqlagan | Orchestrator, Sonnet medium | ✅ |
 | 4 | Sayt | Telefon va kompyuterda to'liq buyurtma beriladi | Sonnet, medium (amalda bosh sahifa va savatni Opus yozdi) | ✅ |
 | 5 | Admin panel | Mahsulot qo'shiladi, buyurtma holati o'zgaradi | Server qismi: Opus, high. Sahifalar: Sonnet, medium | ✅ |
-| 6 | Bot va Mini App | Telegram ichida buyurtma beriladi, xabarlar keladi | Opus, high | ✅ (haqiqiy Telegram'da hali sinalmagan) |
+| 6 | Bot va Mini App | Telegram ichida buyurtma beriladi, xabarlar keladi | Opus, high | ✅ |
 | 7 | Tekshiruv: xavfsizlik, tezlik, xatolar | Jiddiy xato qolmagan | Xavfsizlik: Opus, high. Matn: Haiku, low | |
 | 8 | Ishga tushirish: server, domen, zaxira nusxa, haqiqiy mahsulotlar | Sayt va bot ochiq ishlaydi | Sonnet, high | |
 | 9 | Click/Payme, rus va boshqa tillar | Alohida reja | Keyin | |
@@ -213,7 +213,7 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 - Saytda manzil yo'q, mijoz esa do'konga kelishi kerak: manzilni do'kon telefonda aytadi.
 - iPhone HEIC surati qabul qilinmaydi (telefon odatda o'zi JPG qilib beradi). Admin panel haqiqiy telefon suratlari bilan sinalmagan.
 - Admin formasi saqlanmagan o'zgarishda ogohlantiradi, faqat brauzerning "Orqaga" tugmasida emas.
-- Bot va Mini App faqat soxta Telegram bilan sinalgan, haqiqiy bot va telefonda hali yo'q.
+- Bot va Mini App haqiqiy Telegram'da (Web versiyasi, @padarkaUzbot) sinalgan: buyurtma, to'rt xil xabar, saytdagi buyurtmani ulash. Telefondagi ilovada hali sinalmagan. Buyurtmalar guruhi egasining xohishi bilan hozircha ulanmagan.
 - Haqiqiy telefonda sinalmagan. Dev saytni telefondan kompyuterning IP manzili orqali ochsa, buyurtma ketmaydi: brauzer `crypto.randomUUID` ni faqat HTTPS yoki localhost'da beradi.
 - Mavjud bo'lmagan mahsulot yoki buyurtma manzili "topilmadi" sahifasini ko'rsatadi, lekin HTTP kodi 200 (noindex bilan).
 
