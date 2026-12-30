@@ -96,7 +96,6 @@ export const cart = {
     cancelledText: "Savolingiz bo‘lsa, do‘konga qo‘ng‘iroq qiling.",
     pickup: "Olib ketish vaqti",
     pickupAt: (day: string, time: string) => `${day}, soat ${time}`,
-    address: "Manzil",
     phone: "Do‘kon telefoni",
     items: "Buyurtma tarkibi",
     payment: "To‘lov do‘konda, olib ketayotganda.",

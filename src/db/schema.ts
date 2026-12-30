@@ -310,6 +310,7 @@ export const storeSettings = pgTable(
   {
     id: integer("id").primaryKey().default(1),
     shopName: text("shop_name").notNull(),
+    /** Not shown anywhere: the owner asked to keep it off the site. */
     address: text("address"),
     phone: text("phone"),
     workingHours: jsonb("working_hours").$type<WorkingHours>(),

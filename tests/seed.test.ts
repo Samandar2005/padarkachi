@@ -54,7 +54,7 @@ describe("seed", () => {
       expect(products.filter((row) => !row.isActive)).toHaveLength(1);
       expect(variants.filter((row) => row.stock === 0)).toHaveLength(1);
       expect(variants.filter((row) => row.oldPrice !== null)).toHaveLength(1);
-      expect(settings[0]?.address).toContain("NAMUNA");
+      expect(settings[0]?.address).toBeNull();
       expect(settings[0]?.workingHours?.mon).toEqual({
         open: "09:00",
         close: "21:00",
@@ -77,7 +77,7 @@ describe("seed", () => {
         .update(schema.products)
         .set({ name: "Tahrirlangan" })
         .where(eq(schema.products.slug, "gulli-atir"));
-      await db.update(schema.storeSettings).set({ address: "Haqiqiy manzil" });
+      await db.update(schema.storeSettings).set({ phone: "+998901234567" });
       const edited = await snapshot(db);
       await seed(db);
       expect(await snapshot(db)).toEqual(edited);

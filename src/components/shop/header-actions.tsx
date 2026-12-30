@@ -18,7 +18,7 @@ export function CartLink() {
 }
 
 /** The menu of narrow screens. */
-export function PhoneMenu({ links }: { links: { href: "/" | "/katalog" | "/dokon" | "/#toplam"; text: string }[] }) {
+export function PhoneMenu({ links }: { links: { href: "/katalog" | "/#toplam"; text: string }[] }) {
   const menu = useRef<HTMLDivElement>(null);
   return (
     <>

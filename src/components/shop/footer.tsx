@@ -2,11 +2,10 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { describeHours } from "@/lib/hours";
-import { typo } from "@/lib/text";
 import { messages } from "@/messages";
 import { getShopInfo } from "@/server/shop";
 
-export const INSTAGRAM_URL = "https://www.instagram.com/padarkachi_okaman/";
+const INSTAGRAM_URL = "https://www.instagram.com/padarkachi_okaman/";
 
 const text = messages.shop;
 
@@ -27,13 +26,9 @@ export function Footer() {
 
 async function ShopFacts() {
   await connection();
-  const { address, phone, workingHours } = await getShopInfo(getDb());
+  const { phone, workingHours } = await getShopInfo(getDb());
   return (
     <>
-      <div>
-        <h2>{text.address}</h2>
-        <p>{address ? typo(address) : text.unknown}</p>
-      </div>
       <div>
         <h2>{text.hours}</h2>
         {workingHours

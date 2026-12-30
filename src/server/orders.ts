@@ -225,7 +225,7 @@ export type PublicOrder = {
     unitPrice: number;
     quantity: number;
   }[];
-  shop: { address: string | null; phone: string | null };
+  shop: { phone: string | null };
 };
 
 /**
@@ -245,7 +245,7 @@ export async function getPublicOrder(
       status: orders.status,
       pickupAt: orders.pickupAt,
       total: orders.total,
-      shop: { address: storeSettings.address, phone: storeSettings.phone },
+      shop: { phone: storeSettings.phone },
     })
     .from(orders)
     // The settings table always has exactly one row.

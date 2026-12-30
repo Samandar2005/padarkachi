@@ -409,7 +409,7 @@ describe("getPublicOrder", () => {
             quantity: 1,
           },
         ],
-        shop: { address: "Toshkent", phone: "+998710000000" },
+        shop: { phone: "+998710000000" },
       });
     }));
 

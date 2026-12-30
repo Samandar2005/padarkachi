@@ -1,4 +1,4 @@
-/** Text of the catalog, product and shop pages. */
+/** Text of the catalog and product pages. */
 export const catalog = {
   list: {
     title: "Katalog",
@@ -43,23 +43,5 @@ export const catalog = {
     photos: "Suratlar",
     photo: (number: number) => `${number}-surat`,
     related: "Shu toifadan yana",
-  },
-  shopPage: {
-    map: "Xaritada ochish",
-    howTitle: "Olib ketish tartibi",
-    steps: [
-      {
-        title: "Buyurtma bering",
-        text: "Mahsulotni savatga soling va olib ketish vaqtini tanlang.",
-      },
-      {
-        title: "Tasdiqni kuting",
-        text: "Buyurtmangizni tekshirib, tasdiqlaymiz.",
-      },
-      {
-        title: "Do‘konga keling",
-        text: "Tanlangan vaqtda olib keting va to‘lovni shu yerda qiling.",
-      },
-    ],
   },
 };

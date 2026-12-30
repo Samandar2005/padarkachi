@@ -86,10 +86,6 @@ async function Order({ params }: { params: Params }) {
               <dd className="lead">{text.pickupAt(pickupDay, pickup.time)}</dd>
             </div>
             <div>
-              <dt className="muted">{text.address}</dt>
-              <dd>{shop.address ? typo(shop.address) : messages.shop.unknown}</dd>
-            </div>
-            <div>
               <dt className="muted">{text.phone}</dt>
               <dd>
                 {shop.phone ? (

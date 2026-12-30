@@ -1,3 +1,4 @@
+import { admin } from "./uz/admin";
 import { cart } from "./uz/cart";
 import { catalog } from "./uz/catalog";
 import { home } from "./uz/home";
@@ -25,7 +26,6 @@ export const uz = {
     home: "PADARKA UZ, bosh sahifa",
     builder: "To‘plam yig‘ish",
     catalog: "Katalog",
-    shop: "Do‘kon manzili",
     search: "Qidirish",
     menu: "Menyu",
     close: "Yopish",
@@ -33,8 +33,6 @@ export const uz = {
       count === 0 ? "Savat, bo‘sh" : `Savat, ${count} ta mahsulot`,
   },
   shop: {
-    title: "Do‘kon",
-    address: "Manzil",
     hours: "Ish vaqti",
     contact: "Aloqa",
     unknown: "Tez orada yoziladi",
@@ -81,6 +79,7 @@ export const uz = {
   home,
   catalog,
   cart,
+  admin,
   /** Keyed by the error code that the API returns. */
   errors: {
     // Any request

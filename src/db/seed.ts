@@ -245,7 +245,6 @@ export async function seed(
     // The row itself comes from a migration; fill only what is still empty.
     const settings = schema.storeSettings;
     await tx.update(settings).set({
-      address: sql`coalesce(${settings.address}, ${"NAMUNA MANZIL (almashtiring)"})`,
       phone: sql`coalesce(${settings.phone}, ${"+998 00 000 00 00"})`,
       workingHours: sql`coalesce(${settings.workingHours}, ${JSON.stringify(sampleWorkingHours)}::jsonb)`,
     });

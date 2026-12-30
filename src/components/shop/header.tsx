@@ -7,7 +7,6 @@ const text = messages.nav;
 const links = [
   { href: "/#toplam", text: text.builder },
   { href: "/katalog", text: text.catalog },
-  { href: "/dokon", text: text.shop },
 ] as const;
 
 export function Header() {

@@ -99,12 +99,6 @@
   justify-items: start;
 }
 .categoryLink,
-.contact {
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  min-height: var(--tap);
-}
 .categoryLink {
   margin-block: calc(-1 * var(--space-4));
 }
@@ -152,33 +146,6 @@
   height: 420px;
 }
 
-/* Shop */
-.shop {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-8);
-  align-items: start;
-  margin-top: var(--space-6);
-}
-.facts {
-  display: grid;
-  gap: var(--space-5);
-  margin-bottom: var(--space-6);
-}
-.facts dd {
-  overflow-wrap: anywhere;
-}
-.steps {
-  margin-top: var(--space-5);
-}
-/* Instructions, not a progress: none of the steps is greyed out. */
-.steps li {
-  color: var(--text);
-}
-.factsWait {
-  height: 380px;
-}
-
 @media (max-width: 1000px) {
   .filters {
     grid-template-columns: 1fr 1fr;
@@ -189,10 +156,6 @@
 }
 @media (max-width: 760px) {
   .product,
-  .shop {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-  }
   .filters {
     gap: var(--space-3);
   }
