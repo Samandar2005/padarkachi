@@ -88,9 +88,7 @@ it("0005 keeps the orders of the time before card payments", async () => {
       from orders where status = 'ready'`);
   });
 
-  await runMigrations(url.href);
-  // Nothing is left to do.
-  await runMigrations(url.href);
+  await migrateUpTo(5);
 
   await withClient(async (client) => {
     const db = drizzle(client, { schema });
@@ -141,7 +139,9 @@ it("0005 keeps the orders of the time before card payments", async () => {
     expect(history).toMatchObject([
       { fromStatus: "confirmed", toStatus: "on_the_way" },
     ]);
-    const messages = await db.select().from(schema.telegramMessages);
+    const messages = await db
+      .select({ kind: schema.telegramMessages.kind })
+      .from(schema.telegramMessages);
     expect(messages.map(({ kind }) => kind)).toEqual([
       "order_created",
       "admin_new_order",
@@ -157,5 +157,83 @@ it("0005 keeps the orders of the time before card payments", async () => {
     await client.query(`
       insert into telegram_messages (order_id, kind)
       select id, 'admin_receipt' from orders limit 1`);
+  });
+}, 60_000);
+
+it("0007 keeps what the time of the admin group has left", async () => {
+  await migrateUpTo(6);
+  await withClient(async (client) => {
+    await client.query(`
+      insert into customers (telegram_id, name) values (777, 'Aziza')`);
+    await client.query(`
+      insert into receipts (order_id, kind, is_document, file_id,
+        file_unique_id, state)
+      select id, 'photo', false, 'f', 'u', 'waiting' from orders
+      where status = 'new'`);
+    // To the group, to an admin, and with a receipt.
+    await client.query(`
+      insert into telegram_messages (order_id, kind, admin_id, receipt_id)
+      select r.order_id, 'admin_new_order'::telegram_message_kind, null::int, null::int from receipts r
+      union all select r.order_id, 'admin_receipt', null, r.id from receipts r
+      union all select r.order_id, 'admin_receipt', a.id, r.id
+      from receipts r, admins a`);
+    await client.query(`
+      insert into telegram_receipt_copies
+        (chat_id, message_id, receipt_id, is_caption)
+      select -1009999, 5, id, true from receipts`);
+  });
+  const read = async () => {
+    const all: Record<string, unknown[]> = {};
+    await withClient(async (client) => {
+      for (const table of [
+        "orders",
+        "payments",
+        "customers",
+        "receipts",
+        "telegram_messages",
+        "telegram_receipt_copies",
+      ]) {
+        const { rows } = await client.query(`select * from ${table} order by 1, 2`);
+        all[table] = rows;
+      }
+    });
+    return all;
+  };
+  const before = await read();
+
+  await runMigrations(url.href);
+  // Nothing is left to do.
+  await runMigrations(url.href);
+
+  expect(before.telegram_messages?.length).toBeGreaterThan(3);
+  expect(await read()).toEqual({
+    ...before,
+    orders: before.orders?.map((row) => ({
+      ...(row as object),
+      delivery_lat: null,
+      delivery_lng: null,
+      location_version: 0,
+    })),
+    customers: before.customers?.map((row) => ({
+      ...(row as object),
+      asks_location: false,
+    })),
+    telegram_messages: before.telegram_messages?.map((row) => ({
+      ...(row as object),
+      location_version: null,
+    })),
+  });
+  await withClient(async (client) => {
+    // The new values can be used, once for every version of the location.
+    const add = (version: number) =>
+      client.query(
+        `insert into telegram_messages (order_id, kind, admin_id, location_version)
+        select o.id, 'admin_location', a.id, $1 from orders o, admins a
+        where o.status = 'new' on conflict do nothing`,
+        [version],
+      );
+    expect((await add(1)).rowCount).toBe(1);
+    expect((await add(1)).rowCount).toBe(0);
+    expect((await add(2)).rowCount).toBe(1);
   });
 }, 60_000);

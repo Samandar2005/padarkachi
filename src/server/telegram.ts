@@ -44,7 +44,6 @@ type State = {
   /** Why the last attempt to set the bot up failed. */
   setupFailure: TelegramFailure | null;
   setupDone: Set<string>;
-  movedGroup: number | null;
   sending: boolean;
   /** Something was queued while the sender was already at work. */
   again: boolean;
@@ -64,7 +63,6 @@ function getState(): State {
     botInfo: undefined,
     setupFailure: null,
     setupDone: new Set(),
-    movedGroup: null,
     sending: false,
     again: false,
     pausedUntil: 0,
@@ -146,11 +144,10 @@ export function wakeSender(): void {
 async function sendQueued(telegram: Telegram, state: State): Promise<void> {
   state.sending = true;
   try {
-    const sender = createSender(telegram, state.movedGroup);
+    const sender = createSender(telegram);
     while (state.again && Date.now() >= state.pausedUntil) {
       state.again = false;
       const { pausedUntil } = await sendDueMessages(getDb(), sender);
-      state.movedGroup = sender.movedGroup;
       state.pausedUntil = pausedUntil ?? 0;
     }
   } catch (error) {
@@ -254,9 +251,6 @@ export type TelegramStatus = {
   username: string | null;
   hasAppUrl: boolean;
   setupFailure: TelegramFailure | null;
-  group:
-    | { state: "off" | "on" | "missing" | "unknown" }
-    | { state: "moved"; id: number };
   failures: FailureCount[];
 };
 
@@ -265,43 +259,13 @@ export async function getTelegramStatus(): Promise<TelegramStatus | null> {
   const telegram = getTelegram();
   if (!telegram) return null;
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * SECOND);
-  const [group, failures] = await Promise.all([
-    findGroup(telegram),
-    countFailures(getDb(), weekAgo),
-  ]);
+  const failures = await countFailures(getDb(), weekAgo);
   // Read last: the setup may have ended meanwhile.
   const { botInfo, setupFailure } = getState();
   return {
     username: botInfo?.username ?? null,
     hasAppUrl: telegram.appUrl !== null,
     setupFailure,
-    group,
     failures,
   };
-}
-
-/** Asks Telegram each time: the owner looks here right after adding the bot. */
-async function findGroup(telegram: Telegram): Promise<TelegramStatus["group"]> {
-  const { adminChatId, token } = telegram;
-  if (adminChatId === null) return { state: "off" };
-  const botId = Number(token.split(":")[0]);
-  try {
-    const member = await telegramApi(telegram).getChatMember(adminChatId, botId);
-    const canWrite =
-      member.status === "restricted"
-        ? member.is_member && member.can_send_messages
-        : member.status !== "left" && member.status !== "kicked";
-    return { state: canWrite ? "on" : "missing" };
-  } catch (error) {
-    const { failure, movedTo } = readFailure(error);
-    if (movedTo !== undefined) return { state: "moved", id: movedTo };
-    return {
-      state:
-        failure === "blocked" ||
-        failure === "chat_not_found" ||
-        failure === "rejected"
-          ? "missing"
-          : "unknown",
-    };
-  }
 }

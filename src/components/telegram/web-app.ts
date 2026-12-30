@@ -21,6 +21,20 @@ export type WebApp = {
     onClick(callback: () => void): void;
     offClick(callback: () => void): void;
   };
+  /** Since Bot API 8.0. */
+  LocationManager?: {
+    isInited: boolean;
+    isLocationAvailable: boolean;
+    isAccessRequested: boolean;
+    isAccessGranted: boolean;
+    init(callback: () => void): void;
+    /** Null when the location was not given. */
+    getLocation(
+      callback: (data: { latitude: number; longitude: number } | null) => void,
+    ): void;
+    /** Only in answer to a tap. */
+    openSettings(): void;
+  };
 };
 
 const SCRIPT = "https://telegram.org/js/telegram-web-app.js";

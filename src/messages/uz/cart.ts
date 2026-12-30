@@ -30,6 +30,24 @@ export const cart = {
   phoneHelp: "Masalan: +998 90 123 45 67",
   address: "Yetkazish manzili",
   addressHelp: "Ko‘cha, uy va xonadon raqamini, yaqin mo‘ljalni yozing.",
+  location: {
+    add: "📍 Joylashuvimni qo‘shish",
+    asking: "Aniqlanmoqda...",
+    added: "Joylashuv qo‘shildi ✓",
+    view: "Yandex xaritada ko‘rish",
+    again: "Yangilash",
+    remove: "Olib tashlash",
+    help: "Shart emas: joylashuv bo‘lsa, kuryer sizni tezroq topadi.",
+    failed:
+      "Joylashuvni aniqlab bo‘lmadi. Hechqisi yo‘q, yozgan manzilingiz yetarli.",
+    allowBrowser:
+      "Ruxsat bermagan bo‘lsangiz, brauzerning sayt sozlamalarida joylashuvga ruxsat bering va yana bosing.",
+    allowTelegram:
+      "Ruxsat bermagan bo‘lsangiz, telefon sozlamalarida Telegram’ga joylashuvga ruxsat bering va yana bosing.",
+    allowSettings:
+      "Ruxsat berish uchun sozlamalarni ochib, joylashuvni yoqing va yana bosing.",
+    openSettings: "Sozlamalarni ochish",
+  },
   day: "Yetkazish kuni",
   time: "Yetkazish vaqti",
   timeHelp: "Vaqt do‘kon soati bo‘yicha.",

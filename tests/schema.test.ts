@@ -283,3 +283,18 @@ describe("store settings", () => {
       });
     }));
 });
+
+describe("the location of an order", () => {
+  it.each([
+    [{ deliveryLat: 41 }, "orders_location_complete"],
+    [{ deliveryLng: 69 }, "orders_location_complete"],
+    [{ deliveryLat: 91, deliveryLng: 69 }, "orders_delivery_lat_range"],
+    [{ deliveryLat: NaN, deliveryLng: 69 }, "orders_delivery_lat_range"],
+    [{ deliveryLat: 41, deliveryLng: -181 }, "orders_delivery_lng_range"],
+  ])("cannot be %j", (values, constraint) =>
+    withRollback(async (db) => {
+      await createOrder(db);
+      await expectConstraint(db.update(schema.orders).set(values), constraint);
+    }),
+  );
+});

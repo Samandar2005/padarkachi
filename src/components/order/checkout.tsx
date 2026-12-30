@@ -27,6 +27,7 @@ import { messages } from "@/messages";
 import type { PickupDay } from "@/server/pickup";
 import { CartLines } from "./cart-lines";
 import { CheckoutWait } from "./checkout-wait";
+import { LocationField } from "./location-field";
 import {
   attemptFor,
   dayLabel,
@@ -250,7 +251,12 @@ function CheckoutForm({ days, today, shopPhone, telegram }: Props) {
     if (!quote || !fresh || obstacle) return;
 
     const next = attemptFor(
-      { ...form.value, items: cart.items, total: quote.total },
+      {
+        ...form.value,
+        location: draft.location,
+        items: cart.items,
+        total: quote.total,
+      },
       attempt,
       () => crypto.randomUUID(),
     );
@@ -299,6 +305,7 @@ function CheckoutForm({ days, today, shopPhone, telegram }: Props) {
     setDraft((current) => ({
       ...current,
       deliveryAddress: "",
+      location: null,
       pickupAt: "",
       note: "",
     }));
@@ -516,6 +523,13 @@ function CheckoutForm({ days, today, shopPhone, telegram }: Props) {
               onChange={(event) => edit("deliveryAddress", event.target.value)}
             />
           </FormField>
+          <LocationField
+            location={draft.location}
+            onChange={(location) => {
+              setEdited(true);
+              setDraft((current) => ({ ...current, location }));
+            }}
+          />
 
           {day ? (
             <div className={styles.pickup}>

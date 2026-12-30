@@ -2,7 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import { addToCart } from "@/components/shop/cart-store";
 import { ProductImage } from "@/components/shop/product-image";
@@ -28,6 +33,9 @@ const GREETING = "_tabrik";
 
 type Item = { slug: string; variantId: number };
 
+/** The width of the arrow that lies over an end of the tab row. */
+const ARROW = 48;
+
 export function SetBuilder({ categories, box }: SetBuilderData) {
   const { tab: wantedTab, setTab } = useBuilderTab();
   const [items, setItems] = useState<Item[]>([]);
@@ -37,6 +45,9 @@ export function SetBuilder({ categories, box }: SetBuilderData) {
   const [saved, setSaved] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const cartLink = useRef<HTMLAnchorElement>(null);
+  const tabRow = useRef<HTMLDivElement>(null);
+  // Which ends of the tab row hide more tabs.
+  const [more, setMore] = useState({ left: false, right: false });
 
   const tabs = [
     ...categories.map(({ slug, name }) => ({
@@ -49,6 +60,45 @@ export function SetBuilder({ categories, box }: SetBuilderData) {
     ? wantedTab
     : tabs[0]?.id;
   const products = categories.find(({ slug }) => slug === tab)?.products;
+
+  useEffect(() => {
+    const row = tabRow.current;
+    if (!row) return;
+    const measure = () => {
+      const left = row.scrollLeft > 1;
+      const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+      setMore((now) =>
+        now.left === left && now.right === right ? now : { left, right },
+      );
+    };
+    // The tabs too: they grow when the font arrives.
+    const sizes = new ResizeObserver(measure);
+    for (const element of [row, ...row.children]) sizes.observe(element);
+    row.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      sizes.disconnect();
+      row.removeEventListener("scroll", measure);
+    };
+  }, [tabs.length]);
+
+  // Only the row moves: `scrollIntoView` would move the page as well.
+  useEffect(() => {
+    const row = tabRow.current;
+    const chosen = row?.querySelector('[aria-selected="true"]');
+    if (!row || !chosen) return;
+    const view = row.getBoundingClientRect();
+    const item = chosen.getBoundingClientRect();
+    if (item.left < view.left + ARROW) {
+      row.scrollBy({ left: item.left - view.left - ARROW });
+    } else if (item.right > view.right - ARROW) {
+      row.scrollBy({ left: item.right - view.right + ARROW });
+    }
+  }, [tab]);
+
+  function scrollTabs(direction: 1 | -1) {
+    const row = tabRow.current;
+    row?.scrollBy({ left: direction * row.clientWidth * 0.6 });
+  }
 
   const inBox = items.flatMap(({ slug, variantId }) => {
     for (const category of categories) {
@@ -197,29 +247,58 @@ export function SetBuilder({ categories, box }: SetBuilderData) {
       </div>
 
       <div className={`panel ${styles.panel}`}>
-        <div className={`tabs ${styles.tabs}`} role="tablist" aria-label={text.tabs}>
-          {tabs.map(({ id, name }, index) => {
-            const filled =
-              id === GREETING
-                ? hasGreeting && !saved
-                : editable.some(({ category }) => category === id);
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`tab-${id}`}
-                aria-selected={id === tab}
-                aria-controls="toplam-royxat"
-                tabIndex={id === tab ? 0 : -1}
-                className={filled ? "has" : undefined}
-                onClick={() => setTab(id)}
-                onKeyDown={(event) => moveTab(event, index)}
-              >
-                {name}
-              </button>
-            );
-          })}
+        <div className={styles.tabsBox}>
+          <div
+            ref={tabRow}
+            className={`tabs ${styles.tabs}`}
+            role="tablist"
+            aria-label={text.tabs}
+          >
+            {tabs.map(({ id, name }, index) => {
+              const filled =
+                id === GREETING
+                  ? hasGreeting && !saved
+                  : editable.some(({ category }) => category === id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${id}`}
+                  aria-selected={id === tab}
+                  aria-controls="toplam-royxat"
+                  tabIndex={id === tab ? 0 : -1}
+                  className={filled ? "has" : undefined}
+                  onClick={() => setTab(id)}
+                  onKeyDown={(event) => moveTab(event, index)}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+          {more.left && (
+            <button
+              type="button"
+              className={`${styles.more} ${styles.left}`}
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => scrollTabs(-1)}
+            >
+              ‹
+            </button>
+          )}
+          {more.right && (
+            <button
+              type="button"
+              className={`${styles.more} ${styles.right}`}
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => scrollTabs(1)}
+            >
+              ›
+            </button>
+          )}
         </div>
         <div className={styles.hint}>
           <p aria-live="polite">{text.hints[hint]}</p>

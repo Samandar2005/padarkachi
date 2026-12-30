@@ -24,7 +24,6 @@ import {
   visibleLength,
 } from "@/server/telegram-texts";
 import {
-  FAKE_GROUP,
   FAKE_TOKEN,
   startFakeApi,
   type Reaction,
@@ -38,7 +37,8 @@ import {
   only,
   orderInput,
 } from "./fixtures";
-import { withCommits, withRollback, type TestDb } from "./test-db";
+import * as testDb from "./test-db";
+import type { TestDb } from "./test-db";
 
 // Whatever the real pictures are, and whether they are there.
 vi.mock("@/server/telegram-pictures", () => ({
@@ -47,6 +47,8 @@ vi.mock("@/server/telegram-pictures", () => ({
 
 const AZIZA = { id: 777, first_name: "Aziza", username: "aziza" };
 const BOBUR = { id: 888, first_name: "Bobur" };
+/** The admin who is connected in every test here. */
+const OWNER = 501;
 const MINUTE = 60_000;
 const after = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE);
 
@@ -56,6 +58,25 @@ let telegram: Telegram;
 let sender: Sender;
 let log: ReturnType<typeof vi.spyOn>;
 
+const withOwner =
+  (run: (db: TestDb) => Promise<void>) => async (db: TestDb) => {
+    await connect(db, OWNER);
+    await run(db);
+  };
+const withRollback = (run: (db: TestDb) => Promise<void>) =>
+  testDb.withRollback(withOwner(run));
+const withCommits = (run: (db: TestDb) => Promise<void>) =>
+  testDb.withCommits(withOwner(run));
+
+async function connect(db: TestDb, telegramId: number) {
+  const admin = await addAdmin(db, `ulangan-${telegramId}`);
+  await db
+    .update(schema.admins)
+    .set({ telegramId })
+    .where(eq(schema.admins.id, admin.id));
+  return admin;
+}
+
 const newSender = () => createSender(telegram);
 
 beforeEach(async () => {
@@ -63,7 +84,6 @@ beforeEach(async () => {
   api = await startFakeApi({ react: ({ payload }) => react(payload.chat_id) });
   telegram = {
     token: FAKE_TOKEN,
-    adminChatId: FAKE_GROUP,
     appUrl: "https://shop.test",
     apiRoot: api.root,
   };
@@ -144,7 +164,7 @@ const sendAt = (db: TestDb, minutes = 0, by = sender) =>
   sendDueMessages(db, by, () => after(minutes));
 
 describe("queueing", () => {
-  it("queues for the customer and the group, in the order's transaction", () =>
+  it("queues for the customer and the admin, in the order's transaction", () =>
     withRollback(async (db) => {
       const { id } = await place(db);
       expect(await rows(db)).toMatchObject([
@@ -158,25 +178,29 @@ describe("queueing", () => {
         "order_created",
         "admin_new_order",
         "order_confirmed",
+        "admin_paid",
         "order_on_the_way",
         "order_delivered",
       ]);
     }));
 
-  it("queues nothing for a guest except the note to the group", () =>
+  it("queues nothing for a guest except the notes to the admin", () =>
     withRollback(async (db) => {
       const { id } = await place(db, null);
       await moveTo(db, id, "confirmed");
       expect((await rows(db)).map(({ kind }) => kind)).toEqual([
         "admin_new_order",
+        "admin_paid",
       ]);
     }));
 
-  it("queues nothing without a bot, and nothing for a group that is not set", () =>
+  it("queues nothing without a bot, and nothing for admins without Telegram", () =>
     withRollback(async (db) => {
       await place(db, AZIZA, {}, null);
       expect(await rows(db)).toEqual([]);
-      await place(db, AZIZA, {}, { ...telegram, adminChatId: null });
+      await db.update(schema.admins).set({ telegramId: null });
+      await addAdmin(db);
+      await place(db, AZIZA);
       expect((await rows(db)).map(({ kind }) => kind)).toEqual([
         "order_created",
       ]);
@@ -227,7 +251,7 @@ describe("queueing", () => {
 describe("sending", () => {
   it("sends each message once, with its button", () =>
     withRollback(async (db) => {
-      const { id, publicToken, orderNumber } = await place(db);
+      const { publicToken, orderNumber } = await place(db);
       await sendAt(db);
       await sendAt(db, 10);
       const [customer, admin, ...more] = api.sent();
@@ -249,10 +273,10 @@ describe("sending", () => {
       });
       expect(customer?.text).toContain("Dushanba, 15-iyun, soat 17:00");
       expect(admin).toMatchObject({
-        chat_id: FAKE_GROUP,
+        chat_id: OWNER,
         reply_markup: {
           inline_keyboard: [
-            [{ url: `https://shop.test/admin/buyurtmalar/${id}` }],
+            [{ web_app: { url: "https://shop.test/admin/telegram" } }],
           ],
         },
       });
@@ -290,6 +314,7 @@ describe("sending", () => {
         { kind: "order_created", status: "sent" },
         { kind: "admin_new_order", status: "skipped" },
         { kind: "order_confirmed", status: "sent" },
+        { kind: "admin_paid", status: "sent" },
       ]);
     }));
 
@@ -318,6 +343,7 @@ describe("sending", () => {
         { kind: "order_created", status: "skipped" },
         { kind: "admin_new_order", status: "skipped" },
         { kind: "order_confirmed", status: "skipped" },
+        { kind: "admin_paid", status: "skipped" },
         { kind: "order_cancelled", status: "sent" },
       ]);
       const text = String(only(api.sent()).text);
@@ -423,6 +449,8 @@ describe("trouble with Telegram", () => {
         { status: "sent" },
         { status: "sent" },
         { kind: "order_confirmed", status: "skipped" },
+        // Work to do does not get old with the status, but he blocked the bot.
+        { kind: "admin_paid", status: "failed" },
         { kind: "order_on_the_way", status: "sent" },
       ]);
     }));
@@ -448,29 +476,6 @@ describe("trouble with Telegram", () => {
         { status: "pending", error: "bad_token" },
         { status: "pending", attempts: 0 },
       ]);
-    }));
-
-  it("follows the group when it becomes a supergroup", () =>
-    withRollback(async (db) => {
-      const NEW_ID = -1008888;
-      react = (chat) =>
-        chat === FAKE_GROUP
-          ? {
-              error_code: 400,
-              description: "Bad Request: group chat was upgraded",
-              parameters: { migrate_to_chat_id: NEW_ID },
-            }
-          : null;
-      await place(db, null);
-      await place(db, null);
-      await sendAt(db);
-      expect(api.sent().map(({ chat_id }) => chat_id)).toEqual([
-        FAKE_GROUP,
-        NEW_ID,
-        // Remembered from the first one.
-        NEW_ID,
-      ]);
-      expect((await rows(db)).every(({ status }) => status === "sent")).toBe(true);
     }));
 
   it("quotes neither the token nor an order link in the log", () =>
@@ -510,9 +515,7 @@ describe("texts", () => {
         cardText: "Opam</b><i>",
         items: [{ variantId: only(variants).id, quantity: 1 }],
       });
-      const { html } = adminMessage(await load(db, id), telegram, {
-        toGroup: true,
-      });
+      const { html } = adminMessage(await load(db, id), telegram);
       expect(html).toContain("&lt;a href='x'&gt;Ali&lt;/a&gt;");
       expect(html).toContain("1 &lt; 2 &amp; 3 &gt; 2");
       expect(html).toContain("Opam&lt;/b&gt;&lt;i&gt;");
@@ -541,9 +544,7 @@ describe("texts", () => {
         })),
         total: 2_000_000,
       });
-      const { html } = adminMessage(await load(db, id), telegram, {
-        toGroup: true,
-      });
+      const { html } = adminMessage(await load(db, id), telegram);
       expect(visibleLength(html)).toBeLessThanOrEqual(4096);
       expect(html).toMatch(/yana \d+ xil mahsulot/);
       // What matters most is complete.
@@ -600,6 +601,7 @@ describe("connecting an order", () => {
       // No old messages, only the ones from now on.
       expect((await rows(db)).map(({ kind }) => kind)).toEqual([
         "admin_new_order",
+        "admin_paid",
       ]);
       await moveTo(db, id, "on_the_way");
       expect((await rows(db)).at(-1)).toMatchObject({

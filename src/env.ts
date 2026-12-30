@@ -24,13 +24,6 @@ const envFields = z.object({
   TELEGRAM_BOT_TOKEN: optional(
     z.string().regex(/^\d{5,20}:[\w-]{30,100}$/, "Not a token from @BotFather"),
   ),
-  /** The group that new orders are announced in. Groups have negative ids. */
-  TELEGRAM_ADMIN_CHAT_ID: optional(
-    z
-      .string()
-      .regex(/^-?[1-9]\d{0,15}$/, "Not a chat id, for example -1001234567890")
-      .transform(Number),
-  ),
   /** Where customers open the site, for example `https://padarka.uz`. */
   APP_URL: optional(
     z

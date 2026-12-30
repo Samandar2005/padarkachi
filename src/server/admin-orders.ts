@@ -138,7 +138,7 @@ export async function getAdminOrder(
   id: number,
 ): Promise<AdminOrder | null> {
   if (!isId(id)) return null;
-  const [order] = await db
+  const [row] = await db
     .select({
       id: orders.id,
       orderNumber: orders.orderNumber,
@@ -152,13 +152,16 @@ export async function getAdminOrder(
       cardText: orders.cardText,
       cancelReason: orders.cancelReason,
       deliveryAddress: orders.deliveryAddress,
+      lat: orders.deliveryLat,
+      lng: orders.deliveryLng,
       deliveryPrice: orders.deliveryPrice,
       payment: payments.status,
     })
     .from(orders)
     .innerJoin(payments, eq(payments.orderId, orders.id))
     .where(eq(orders.id, id));
-  if (!order) return null;
+  if (!row) return null;
+  const { lat, lng, ...order } = row;
 
   const items = await db
     .select({
@@ -185,6 +188,7 @@ export async function getAdminOrder(
   const sent = await receiptsByOrder(db, [id]);
   return {
     ...order,
+    location: lat !== null && lng !== null ? { lat, lng } : null,
     items,
     receipts: sent.get(id) ?? [],
     history,

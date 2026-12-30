@@ -61,6 +61,18 @@
 .greeting {
   white-space: pre-line;
 }
+.location {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+/* Waiting to announce something, it takes no room. */
+.location > :empty {
+  position: absolute;
+}
+.location .actions {
+  margin-top: 0;
+}
 .delivery {
   display: flex;
   flex-wrap: wrap;

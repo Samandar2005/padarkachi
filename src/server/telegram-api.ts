@@ -14,7 +14,7 @@ export const telegramApi = (telegram: Telegram) =>
 
 /** Why a call did not work, in the words of the admin panel. */
 export type TelegramFailure =
-  /** The customer blocked the bot or never started it; the group removed it. */
+  /** They blocked the bot or never started it. */
   | "blocked"
   | "chat_not_found"
   /** Refused for a reason that trying again does not change. */
@@ -27,8 +27,6 @@ export type TelegramFailure =
 export type FailedCall = {
   failure: TelegramFailure;
   retryAfterSeconds?: number;
-  /** The new id of a group that has become a supergroup. */
-  movedTo?: number;
 };
 
 export function readFailure(error: unknown): FailedCall {
@@ -39,12 +37,6 @@ export function readFailure(error: unknown): FailedCall {
     return {
       failure: "rate_limited",
       retryAfterSeconds: parameters.retry_after ?? 30,
-    };
-  }
-  if (parameters.migrate_to_chat_id !== undefined) {
-    return {
-      failure: "chat_not_found",
-      movedTo: parameters.migrate_to_chat_id,
     };
   }
   // Telegram answers 404 to a token of the wrong shape, 401 to a revoked one.

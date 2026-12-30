@@ -3,7 +3,6 @@ import { INIT_DATA_HEADER } from "@/lib/telegram";
 import { webhookSecret } from "@/server/telegram-config";
 import {
   botMessage,
-  FAKE_GROUP,
   FAKE_TOKEN,
   messageUpdate,
   pressUpdate,
@@ -31,7 +30,7 @@ type Button = {
  * top level of a test file, before anything reads the environment. The file
  * itself has to replace `next/server`, `next/headers` and the pictures.
  */
-export async function openShop({ group = true } = {}) {
+export async function openShop() {
   const control = {
     react: (() => null) as (call: Call) => Reaction,
     files: new Map<string, Buffer>(),
@@ -42,7 +41,8 @@ export async function openShop({ group = true } = {}) {
   });
   vi.stubEnv("DATABASE_URL", getTestDatabaseUrl());
   vi.stubEnv("TELEGRAM_BOT_TOKEN", FAKE_TOKEN);
-  if (group) vi.stubEnv("TELEGRAM_ADMIN_CHAT_ID", String(FAKE_GROUP));
+  // Left over in the file of a shop that once had a group: it means nothing.
+  vi.stubEnv("TELEGRAM_ADMIN_CHAT_ID", "-1009999");
   vi.stubEnv("TELEGRAM_API_ROOT", api.root);
   vi.stubEnv("APP_URL", "https://shop.test");
   const server = await import("@/server/telegram");

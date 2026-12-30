@@ -88,11 +88,16 @@ export type AdminOrderPage = {
   counts: Record<OrderStatus, number>;
 };
 
+/** In degrees, as phones and maps give them. */
+export type OrderLocation = { lat: number; lng: number };
+
 export type AdminOrder = Omit<AdminOrderRow, "itemCount"> & {
   note: string | null;
   cardText: string | null;
   cancelReason: string | null;
   deliveryAddress: string;
+  /** Where the customer put the pin; null when they only wrote the address. */
+  location: OrderLocation | null;
   /** Part of `total`; null when the shop agrees on it with the customer. */
   deliveryPrice: number | null;
   /** Newest first. */

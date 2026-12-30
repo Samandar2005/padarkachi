@@ -60,6 +60,14 @@ describe("nextHint", () => {
     expect(hint(available, { greeting: "Rahmat" })).toBe("ready");
   });
 
+  it("offers chocolate after flowers, and nothing for other new kinds", () => {
+    const all = [...available, "shokoladlar", "texnika", "kichik-sovgalar"];
+    const next = (inBox: string[]) => hint(inBox, { available: all });
+    expect(next(["gullar"])).toBe("addChocolate");
+    expect(next(["gullar", "shokoladlar"])).toBe("addPerfume");
+    expect(next([...available, "shokoladlar"])).toBe("writeGreeting");
+  });
+
   it("never offers a category that is not there", () => {
     expect(hint([], { available: ["shirinlik"] })).toBe("start");
     expect(hint(["shirinlik"], { available: ["shirinlik"] })).toBe(

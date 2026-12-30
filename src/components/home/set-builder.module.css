@@ -168,9 +168,44 @@
 }
 
 /* The panel */
+.tabsBox {
+  position: relative;
+}
 .tabs {
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+.tabs button {
+  padding-inline: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tabs {
+    scroll-behavior: smooth;
+  }
+}
+/* Says that the row goes on, and takes a mouse there. */
+.more {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 48px;
+  color: var(--text);
+  font-size: 30px;
+  line-height: 1;
+}
+.left {
+  left: 0;
+  padding-right: 16px;
+  border-radius: var(--round-card) 0 0 var(--round-card);
+  background: linear-gradient(90deg, var(--surface) 55%, transparent);
+}
+.right {
+  right: 0;
+  padding-left: 16px;
+  border-radius: 0 var(--round-card) var(--round-card) 0;
+  background: linear-gradient(270deg, var(--surface) 55%, transparent);
 }
 .tabs button:focus-visible {
   outline-offset: -3px;

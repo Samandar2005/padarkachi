@@ -5,6 +5,9 @@ export const home = {
     gullar: "Gul",
     atirlar: "Atir",
     kosmetika: "Kosmetika",
+    shokoladlar: "Shokolad",
+    "kichik-sovgalar": "Kichik sovg‘a",
+    texnika: "Fen",
   } as Record<string, string>,
   hero: {
     title: ["Sovg‘alar", "olami"],
@@ -44,6 +47,7 @@ export const home = {
       startWithFlowers: "Guldan boshlasangiz oson bo‘ladi.",
       start: "Yoqqan narsangizdan boshlang.",
       addFlowers: "Yoniga gul ham qo‘shasizmi?",
+      addChocolate: "Yoniga shokolad ham qo‘shasizmi?",
       addPerfume: "Yoniga atir ham qo‘shasizmi?",
       addCosmetics: "Yana krem yoki lab bo‘yog‘i qo‘shasizmi?",
       writeGreeting: "Endi ikki og‘iz tabrik yozib qo‘ying.",

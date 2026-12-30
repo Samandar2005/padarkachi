@@ -13,7 +13,8 @@
  *      a customer, the shop's admin, or somebody else.
  *   4. To become an admin: sign in on http://localhost:3100/admin, make the
  *      link in the settings, and as "Egasi" send the bot its last part, such
- *      as `/start admin_...`. New receipts then come with their buttons.
+ *      as `/start admin_...`. New receipts and paid orders then come with their
+ *      buttons.
  *
  * Other ports: `npx tsx scripts/fake-telegram.ts <port> <shop origin>`.
  *
@@ -29,7 +30,6 @@ import { webhookSecret } from "@/server/telegram-config";
 
 /** Has the shape of a token and belongs to nobody. */
 export const FAKE_TOKEN = `1000000001:${"FAKE-token-".repeat(3)}aa`;
-export const FAKE_GROUP = -1009999;
 
 export type FakeUser = {
   id: number;
@@ -70,13 +70,16 @@ export type Sent = {
   text: unknown;
   photo?: unknown;
   document?: unknown;
+  latitude?: unknown;
+  longitude?: unknown;
+  reply_parameters?: unknown;
   reply_markup?: unknown;
 };
 
 type Failure = {
   error_code: number;
   description: string;
-  parameters?: { retry_after?: number; migrate_to_chat_id?: number };
+  parameters?: { retry_after?: number };
 };
 
 /** `drop` closes the connection without an answer; null means success. */
@@ -92,7 +95,8 @@ const BOT = {
 const isSending = (method: string) =>
   method === "sendMessage" ||
   method === "sendPhoto" ||
-  method === "sendDocument";
+  method === "sendDocument" ||
+  method === "sendLocation";
 
 /** What a photo or a file is called after it has been sent once. */
 const fileIds = (given: unknown, id: number) => ({
@@ -102,7 +106,7 @@ const fileIds = (given: unknown, id: number) => ({
 
 function success({ method, payload }: Call, id: number): unknown {
   if (isSending(method)) {
-    const { photo, document } = payload;
+    const { photo, document, latitude, longitude } = payload;
     return {
       message_id: id,
       date: Math.floor(Date.now() / 1000),
@@ -113,13 +117,12 @@ function success({ method, payload }: Call, id: number): unknown {
         photo: [{ ...fileIds(photo, id), width: 1280, height: 640 }],
       }),
       ...(document !== undefined && { document: fileIds(document, id) }),
+      ...(latitude !== undefined && { location: { latitude, longitude } }),
     };
   }
   switch (method) {
     case "getMe":
       return BOT;
-    case "getChatMember":
-      return { status: "member", user: BOT };
     case "getFile":
       return {
         ...fileIds(payload.file_id, id),
@@ -129,6 +132,9 @@ function success({ method, payload }: Call, id: number): unknown {
       return true;
   }
 }
+
+/** What came in an upload, by what the payload says about it. */
+const uploads = new WeakMap<object, Buffer>();
 
 async function readBody(request: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -152,7 +158,9 @@ async function readPayload(
   const payload: Call["payload"] = {};
   for (const [name, value] of form) {
     if (typeof value !== "string") {
-      payload[name] = { upload: value.name, size: value.size };
+      const about = { upload: value.name, size: value.size };
+      uploads.set(about, Buffer.from(await value.arrayBuffer()));
+      payload[name] = about;
     } else if (name === "text" || name === "caption" || /^attach:/.test(value)) {
       payload[name] = value;
     } else {
@@ -306,6 +314,10 @@ export function messageUpdate(
   };
 }
 
+export const locationOf = (latitude: number, longitude: number) => ({
+  location: { latitude, longitude },
+});
+
 /** The same file keeps its `unique` when it is sent again. */
 export function photoOf(id: string, unique = `u-${id}`) {
   const size = (name: string, width: number) => ({
@@ -401,10 +413,15 @@ type Shown = {
   picture: string | null;
   isPdf: boolean;
   buttons: Record<string, unknown>[][];
+  /** Address of the place on a map, or null. */
+  map?: string;
   /** What the bot was sent, to put it into replies. */
   content: object;
   replyTo?: number;
 };
+
+const mapOf = (lat: unknown, lng: unknown) =>
+  `https://yandex.uz/maps/?pt=${String(lng)},${String(lat)}&z=17&l=map`;
 
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -468,6 +485,8 @@ async function main() {
   let mode = "ishlaydi";
   let lastFile = "";
   let queries = new Map<string, string>();
+  /** The buttons in place of the keyboard, by chat. */
+  const keyboards = new Map<number, { text: string }[][]>();
 
   const personOf = (url: URL) =>
     PEOPLE.find(({ id }) => id === Number(url.searchParams.get("as"))) ??
@@ -488,19 +507,18 @@ async function main() {
   /** A person writes: shown on the page and told to the webhook. */
   async function write(
     from: FakeUser,
-    group: number | undefined,
     content: object,
     shown: Partial<Shown>,
     replyTo?: number,
   ) {
-    const chat = group ?? from.id;
+    const chat = from.id;
     const original = messages.find(
       (message) => message.chat === chat && message.id === replyTo,
     );
     const update =
       "text" in content
-        ? textUpdate(from, String(content.text), group, {})
-        : messageUpdate(from, group, content);
+        ? textUpdate(from, String(content.text))
+        : messageUpdate(from, undefined, content);
     if (original) {
       Object.assign(update.message, {
         reply_to_message: botMessage(chat, original.id, original.content),
@@ -533,28 +551,38 @@ async function main() {
     if (isSending(method)) {
       if (REACTIONS[mode]) return;
       const markup = payload.reply_markup as
-        | { inline_keyboard?: Record<string, unknown>[][] }
+        | {
+            inline_keyboard?: Record<string, unknown>[][];
+            keyboard?: { text: string }[][];
+            remove_keyboard?: true;
+          }
         | undefined;
+      const chat = Number(payload.chat_id);
+      if (markup?.keyboard) keyboards.set(chat, markup.keyboard);
+      if (markup?.remove_keyboard) keyboards.delete(chat);
       const upload = payload.photo as { upload?: string } | string | undefined;
       const fileId = typeof upload === "string" ? upload : `sent-${id}`;
-      if (typeof upload === "object") names.set(fileId, upload.upload ?? "");
-      const picture = names.get(fileId);
+      const data = typeof upload === "object" && uploads.get(upload);
+      if (data) files.set(fileId, data);
       const { text, caption, photo, document } = payload;
       const reply = payload.reply_parameters as
         | { message_id: number }
         | undefined;
       messages.push({
         id,
-        chat: Number(payload.chat_id),
+        chat,
         from: null,
         html: String(text ?? caption ?? ""),
-        picture: picture
-          ? `${shop}/bot/${picture}`
-          : photo || document
-            ? `/file?id=${String(photo ?? document)}`
+        picture: photo
+          ? `/file?id=${fileId}`
+          : document
+            ? `/file?id=${String(document)}`
             : null,
         isPdf: files.get(String(document))?.subarray(0, 4).toString() === "%PDF",
         buttons: markup?.inline_keyboard ?? [],
+        ...(method === "sendLocation" && {
+          map: mapOf(payload.latitude, payload.longitude),
+        }),
         content: {
           text,
           caption,
@@ -591,8 +619,6 @@ async function main() {
       } else menus.delete(chat);
     }
   }
-  /** Which picture of `public/bot` is behind a `file_id`. */
-  const names = new Map<string, string>();
 
   const answers: Record<string, (url: URL, body: string) => unknown> = {
     "/state": (url) => {
@@ -601,7 +627,8 @@ async function main() {
         people: PEOPLE,
         menu: menus.get(id) ??
           menus.get(0) ?? { text: "Do‘kon", url: `${shop}/` },
-        messages: messages.filter(({ chat }) => chat === id || chat < 0),
+        keyboard: keyboards.get(id) ?? [],
+        messages: messages.filter(({ chat }) => chat === id),
         note: notes.at(-1) ?? null,
         notes: notes.length,
         mode,
@@ -613,16 +640,22 @@ async function main() {
     },
     "/say": (url, body) => {
       const reply = Number(url.searchParams.get("reply")) || undefined;
-      const group = url.searchParams.has("group") ? FAKE_GROUP : undefined;
       const shown = { html: escape(body) };
-      return write(personOf(url), group, { text: body }, shown, reply);
+      return write(personOf(url), { text: body }, shown, reply);
+    },
+    /** Somewhere in Tashkent, another place each time. */
+    "/location": (url) => {
+      const near = (middle: number) => middle + (Math.random() - 0.5) / 20;
+      const { location } = locationOf(near(41.3111), near(69.2797));
+      const map = mapOf(location.latitude, location.longitude);
+      return write(personOf(url), { location }, { map });
     },
     "/photo": async (url) => {
       const from = personOf(url);
       if (url.searchParams.has("pdf")) {
         const id = `pdf-${files.size + 1}`;
         files.set(id, samplePdf(id));
-        await write(from, undefined, documentOf(id), {
+        await write(from, documentOf(id), {
           picture: `/file?id=${id}`,
           isPdf: true,
         });
@@ -638,7 +671,7 @@ async function main() {
           const photo = await newPhoto(again);
           const fileId = photo.photo[1]?.file_id ?? "";
           const picture = `/file?id=${fileId}`;
-          await write(from, undefined, { ...photo, ...album }, { picture });
+          await write(from, { ...photo, ...album }, { picture });
         }),
       );
     },
@@ -719,7 +752,6 @@ async function main() {
 
 Sayt uchun o'zgaruvchilar (.env ga yozilmaydi):
   TELEGRAM_BOT_TOKEN=${FAKE_TOKEN}
-  TELEGRAM_ADMIN_CHAT_ID=${FAKE_GROUP}
   TELEGRAM_API_ROOT=http://127.0.0.1:${port}
   APP_URL=${shop}
 `);
@@ -731,7 +763,7 @@ const PAGE = String.raw`<!doctype html><html lang="uz"><meta charset="utf-8">
 body{margin:0;display:grid;grid-template-columns:1fr 400px;height:100vh;font:15px system-ui}
 #chats{flex:1;overflow:auto;padding:12px;background:#dfe7d8}
 #chats>div{margin:0 0 10px;padding:10px;background:#fff;border-radius:10px;max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere}
-#chats>.mine{margin-left:auto;background:#e3fbd0}#chats>.group{border-left:4px solid #4a7fd6}
+#chats>.mine{margin-left:auto;background:#e3fbd0}
 #chats img{display:block;max-width:100%;max-height:320px;border-radius:8px}
 #chats .row{display:flex;gap:4px;margin-top:4px}#chats .row button{flex:1}
 form,.top{display:flex;flex-wrap:wrap;gap:6px;padding:8px}input{flex:1}
@@ -742,9 +774,10 @@ iframe{flex:1;border:0}main{display:flex;flex-direction:column;min-height:0}
 <main><div class="top"><select id="who" aria-label="Kim"></select><select id="mode" aria-label="Telegram holati"></select>
 <button id="menu"></button><button id="clear">Tozalash</button></div>
 <div id="chats"></div><div id="alert" role="status" hidden></div>
-<form><span id="reply" hidden></span><input name="text" placeholder="/start"><button>Botga</button><button name="group">Guruhga</button>
+<form><span id="reply" hidden></span><input name="text" placeholder="/start"><button>Botga</button>
 <button type="button" data-send="">Rasm</button><button type="button" data-send="again">O‘sha rasm</button>
-<button type="button" data-send="pdf">PDF</button><button type="button" data-send="album">Albom</button></form></main>
+<button type="button" data-send="pdf">PDF</button><button type="button" data-send="album">Albom</button>
+<button type="button" id="place">📍 Joylashuv</button><span id="keys"></span></form></main>
 <aside><div class="top"><button id="back" hidden>&larr; Orqaga</button><button id="open">Do‘kon</button>
 <button id="old">Eskirgan kirish bilan</button><button id="close">Yopish</button><span id="note"></span></div><iframe id="app"></iframe></aside>
 <script>
@@ -786,10 +819,12 @@ document.forms[0].onsubmit = async (event) => {
   event.preventDefault();
   const text = event.target.text.value || "/start";
   event.target.text.value = "";
-  const query = "reply=" + replyTo + (event.submitter.name ? "&group" : "");
+  const query = "reply=" + replyTo;
   answerTo(0);
   await post("/say?" + query, text);
 };
+const sendPlace = () => post("/location");
+$("place").onclick = sendPlace;
 addEventListener("message", ({ source, data }) => {
   if (source !== app.contentWindow || typeof data !== "string") return;
   const { eventType, eventData } = JSON.parse(data);
@@ -817,13 +852,20 @@ function press(button, { id, chat }) {
 }
 function show(message) {
   const box = document.createElement("div");
-  box.className = (message.from ? "mine" : "") + (message.chat < 0 ? " group" : "");
-  box.innerHTML = "<small>" + (message.from || "Bot") + (message.chat < 0 ? ", guruhda" : "") + "</small>\n";
+  box.className = message.from ? "mine" : "";
+  box.innerHTML = "<small>" + (message.from || "Bot") + "</small>\n";
   if (message.picture) {
     const file = document.createElement(message.isPdf ? "a" : "img");
     file[message.isPdf ? "href" : "src"] = message.picture;
     if (message.isPdf) file.textContent = "PDF", file.target = "_blank";
     box.append(file);
+  }
+  if (message.map) {
+    const map = document.createElement("a");
+    map.href = message.map;
+    map.target = "_blank";
+    map.textContent = "📍 Xaritadagi nuqta";
+    box.append(map);
   }
   const text = document.createElement("div");
   text.innerHTML = message.html;
@@ -859,6 +901,13 @@ setInterval(async () => {
   $("who").replaceChildren(...state.people.map(({ id, first_name }) =>
     new Option(first_name, id, false, String(id) === as)));
   $("mode").replaceChildren(...state.modes.map((name) => new Option(name, name, false, name === state.mode)));
+  $("keys").replaceChildren(...state.keyboard.flat().map((key) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "⌨ " + key.text;
+    button.onclick = key.request_location ? sendPlace : () => post("/say", key.text);
+    return button;
+  }));
   $("chats").replaceChildren(...state.messages.map(show));
   $("chats").scrollTop = 1e9;
   if (state.notes > notes && state.note) {

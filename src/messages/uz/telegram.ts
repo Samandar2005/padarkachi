@@ -6,7 +6,7 @@ export const telegram = {
     adminMenuButton: "Boshqaruv",
     /** Shown before the first message and on the bot's page. */
     description:
-      "🌙 PADARKA UZ: gullar, atirlar va kosmetika.\n\nTayyor sovg‘ani tanlang yoki qutini o‘zingiz to‘ldiring, kuryer yetkazib beradi. Buyurtma, to‘lov cheki va xabarlar shu yerda.\n\nBoshlash uchun START tugmasini bosing 👇",
+      "🌙 PADARKA UZ: gullar, atirlar, kosmetika, shokolad va import sovg‘alar.\n\nTayyor sovg‘ani tanlang yoki qutini o‘zingiz to‘ldiring, kuryer yetkazib beradi. Buyurtma, to‘lov cheki va xabarlar shu yerda.\n\nBoshlash uchun START tugmasini bosing 👇",
     shortDescription:
       "Sovg‘alar do‘koni: gullar, atirlar, kosmetika. Buyurtma va kuryer bilan yetkazish shu yerda 🎁",
     commands: {
@@ -20,7 +20,6 @@ export const telegram = {
     greeting:
       "<b>Assalomu alaykum!</b> 🌙\nBu PADARKA UZ sovg‘alar do‘koni.\n\n🎁 Tayyor sovg‘a tanlang yoki qutini o‘zingiz to‘ldiring\n💌 Tabrik so‘zlarini yozib qo‘shamiz\n🚚 Kuryer aytgan vaqtingizda yetkazadi\n\nBuyurtmangiz qayergacha yetgani haqida shu yerga yozib turamiz.",
     hint: "Men yozilgan xabarlarga javob bera olmayman 🙂\n\n🎁 Sovg‘a tanlash uchun do‘konni oching.\n🧾 To‘lov chekini rasm yoki PDF qilib shu yerga yuboring.",
-    chatId: "Bu guruhning ID raqami:",
 
     order: (number: number) => `№\u00a0${number}`,
     at: (day: string, time: string) => `${day}, soat ${time}`,
@@ -112,6 +111,21 @@ export const telegram = {
       tooMany: "Juda ko‘p chek yubordingiz. Bir soatdan keyin yana urinib ko‘ring yoki do‘konga qo‘ng‘iroq qiling.",
     },
 
+    location: {
+      ask: "📍 <b>Joylashuvni ham yuborasizmi?</b>\nHozir sovg‘a yetkaziladigan joyda bo‘lsangiz, pastdagi tugmani bosing: kuryer sizni oson topadi. Bu ixtiyoriy, yozgan manzilingiz bizda bor.",
+      button: "📍 Joylashuvimni yuborish",
+      taken: (order: string) =>
+        `📍 <b>Joylashuv qabul qilindi</b>\nBuyurtma ${order}. Rahmat, kuryer sizni oson topadi!`,
+      whichOrder: "Bu joylashuv qaysi buyurtma uchun? 👇",
+      skipped:
+        "Mayli, yozgan manzilingizga yetkazamiz 👍\n\nJoylashuvni keyinroq ham 📎 orqali yuborishingiz mumkin.",
+      notNeeded: "Bu buyurtma uchun joylashuv endi kerak emas.",
+      noOrder:
+        "Hozir yetkazilishi kerak bo‘lgan buyurtmangiz topilmadi 🙏\n\nBuyurtmani saytdan bergan bo‘lsangiz, avval uning sahifasidagi Telegram tugmasi orqali kiring.",
+      lost: "Joylashuvni topa olmadim. Uni yana bir marta yuboring.",
+      tooMany: "Joylashuvni juda ko‘p yubordingiz. Bir soatdan keyin yana urinib ko‘ring.",
+    },
+
     admin: {
       newOrder: (order: string) => `Yangi buyurtma ${order}`,
       receipt: "Chekni tekshirish kerak",
@@ -123,6 +137,26 @@ export const telegram = {
       note: "Izoh",
       more: (count: number) =>
         `• yana ${count} xil mahsulot, to‘liq ro‘yxat admin panelda`,
+      /** Passed on to the shops, so nothing in it is about us or the price. */
+      paid: {
+        title: "Pul to‘landi, jo‘natish kerak",
+        map: "Xaritada ochish",
+        cancelled: "Buyurtma bekor qilindi, jo‘natmang",
+        onTheWay: "🚕 Kuryerga berildi",
+        delivered: "🎁 Yetkazildi",
+        /** Answers to these buttons. */
+        done: {
+          on_the_way: "Kuryerga berildi 🚕",
+          delivered: "Yetkazildi 🎁",
+        },
+        already: {
+          new: "Bu buyurtmaning to‘lovi hali tasdiqlanmagan.",
+          confirmed: "Avval buyurtmani kuryerga bering.",
+          on_the_way: "Bu buyurtma allaqachon kuryerga berilgan.",
+          delivered: "Bu buyurtma allaqachon yetkazilgan.",
+          cancelled: "Bu buyurtma bekor qilingan, jo‘natmang.",
+        },
+      },
       open: "Admin panelda ochish",
       openPanel: "🗂 Boshqaruv panelini ochish",
       openShop: "Do‘konni ochish",
@@ -159,7 +193,7 @@ export const telegram = {
           ? "Hozir tekshirilmagan chek yo‘q 👌"
           : `🧾 ${count} ta chek tekshirilishini kutyapti: /tolovlar`,
       connected: (name: string) =>
-        `✅ <b>Telegram ulandi, ${name}</b>\n\nYangi buyurtma va cheklar haqida shu yerga yozaman. Chekni shu yerning o‘zida yoki panelda tasdiqlaysiz.`,
+        `✅ <b>Telegram ulandi, ${name}</b>\n\nYangi buyurtma va cheklar haqida shu yerga yozaman. Chekni shu yerning o‘zida yoki panelda tasdiqlaysiz.\n\nPul to‘langach, do‘konlarga uzatish uchun tayyor xabar ham keladi.`,
       badLink:
         "Bu havola eskirgan yoki ishlatib bo‘lingan. Admin paneldagi Sozlamalar sahifasidan yangisini oling.",
     },
@@ -220,7 +254,6 @@ export const telegram = {
   admin: {
     title: "Telegram",
     bot: "Bot",
-    group: "Buyurtmalar guruhi",
     failed: "Oxirgi 7 kunda yetib bormagan xabarlar",
     off: "O‘chiq. Yoqish uchun serverdagi .env fayliga TELEGRAM_BOT_TOKEN yozing va saytni qayta ishga tushiring.",
     working: (username: string) => `Ishlayapti: @${username}`,
@@ -229,22 +262,14 @@ export const telegram = {
     badToken: "Telegram tokenni qabul qilmadi. .env faylidagi TELEGRAM_BOT_TOKEN ni tekshiring.",
     unreachable: "Telegram hozir javob bermayapti. Bog‘lanish o‘zi qayta uriniladi.",
     setupFailed: "Botni sozlab bo‘lmadi. Server jurnalini tekshiring.",
-    groupOff:
-      "Ulanmagan. Botni guruhga qo‘shing, guruhda /id deb yozing va chiqqan raqamni .env fayliga TELEGRAM_ADMIN_CHAT_ID qilib yozing.",
-    groupOn: "Ulangan",
-    groupMissing:
-      "Bot bu guruhda emas yoki guruh raqami noto‘g‘ri. Botni guruhga qo‘shib, /id orqali raqamni tekshiring.",
-    groupMoved: (id: number) =>
-      `Guruh raqami o‘zgargan. Xabarlar kelyapti, lekin .env faylida TELEGRAM_ADMIN_CHAT_ID ni ${id} ga almashtiring.`,
-    groupUnknown: "Hozir tekshirib bo‘lmadi.",
     noFailures: "Yo‘q",
     toCustomers: "Mijozga",
-    toAdmins: "Guruhga",
+    toAdmins: "Adminlarga",
     failure: (who: string, count: number, reason: string) =>
       `${who}: ${count} ta, ${reason}`,
     reasons: {
       customerBlocked: "mijoz botni to‘xtatgan yoki hali ochmagan",
-      groupBlocked: "bot guruhdan chiqarilgan yoki yozishga ruxsati yo‘q",
+      adminBlocked: "admin botni to‘xtatgan yoki hali ochmagan",
       chat_not_found: "bunday chat topilmadi",
       rejected: "Telegram xabarni qabul qilmadi",
       bad_token: "bot tokeni noto‘g‘ri",

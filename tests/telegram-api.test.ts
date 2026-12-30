@@ -9,9 +9,10 @@ import { LoginThrottle } from "@/server/login-throttle";
 import { getTelegram, webhookSecret } from "@/server/telegram-config";
 import { startPayload } from "@/server/telegram-customers";
 import {
-  FAKE_GROUP,
   FAKE_TOKEN,
+  locationOf,
   messageUpdate,
+  photoOf,
   signInitData,
   startFakeApi,
   textUpdate,
@@ -19,7 +20,7 @@ import {
   type FakeUser,
   type Reaction,
 } from "../scripts/fake-telegram";
-import { addVariant, only, orderInput } from "./fixtures";
+import { addAdmin, addVariant, only, orderInput } from "./fixtures";
 import { getTestDatabaseUrl, withCommits, type TestDb } from "./test-db";
 
 // The real route handlers with a bot that is on, against a local Bot API.
@@ -43,7 +44,6 @@ const api = await startFakeApi({ react: (call) => react(call) });
 // Before anything reads the environment, which happens once.
 vi.stubEnv("DATABASE_URL", getTestDatabaseUrl());
 vi.stubEnv("TELEGRAM_BOT_TOKEN", FAKE_TOKEN);
-vi.stubEnv("TELEGRAM_ADMIN_CHAT_ID", String(FAKE_GROUP));
 vi.stubEnv("TELEGRAM_API_ROOT", api.root);
 vi.stubEnv("APP_URL", "https://shop.test");
 
@@ -65,6 +65,15 @@ if (!telegram) throw new Error("The bot is off");
 const SECRET = webhookSecret(telegram);
 const AZIZA: FakeUser = { id: 777, first_name: "Aziza", username: "aziza" };
 const BOBUR: FakeUser = { id: 888, first_name: "Bobur" };
+const OWNER = 501;
+
+/** With an admin whose Telegram is connected. */
+const withOwner = (run: (db: TestDb) => Promise<void>) =>
+  withCommits(async (db) => {
+    await addAdmin(db, "ulangan");
+    await db.update(schema.admins).set({ telegramId: OWNER });
+    await run(db);
+  });
 
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -140,7 +149,7 @@ const orders = (db: TestDb) => db.select().from(schema.orders);
 
 describe("orders from the Mini App", () => {
   it("belong to the customer, and both sides get a message", () =>
-    withCommits(async (db) => {
+    withOwner(async (db) => {
       const variant = await addVariant(db);
       const input = orderInput(variant.id, { pickupAt: tomorrow() });
       const first = await submit(input, signedBy(AZIZA));
@@ -152,7 +161,7 @@ describe("orders from the Mini App", () => {
         customerId: customer.id,
       });
       expect(only(await sentTo(AZIZA.id)).text).toContain("qabul qilindi");
-      expect(only(await sentTo(FAKE_GROUP)).text).toContain(input.phone);
+      expect(only(await sentTo(OWNER)).text).toContain(input.phone);
 
       // A repeat with data signed later is still the same customer.
       const again = await submit(input, signedBy(AZIZA, 5));
@@ -197,7 +206,7 @@ describe("orders from the Mini App", () => {
     }));
 
   it("sent without an answer are found again after the shop is reopened", () =>
-    withCommits(async (db) => {
+    withOwner(async (db) => {
       const variant = await addVariant(db);
       const input = orderInput(variant.id, { pickupAt: tomorrow() });
       // The order was made, but its answer got lost.
@@ -210,18 +219,18 @@ describe("orders from the Mini App", () => {
         body: lost.body,
       });
       expect(await orders(db)).toHaveLength(1);
-      await sentTo(FAKE_GROUP);
+      await sentTo(OWNER);
     }));
 
   it("of a guest stay a guest's", () =>
-    withCommits(async (db) => {
+    withOwner(async (db) => {
       const variant = await addVariant(db);
       await submit(orderInput(variant.id, { pickupAt: tomorrow() }));
       expect(only(await orders(db))).toMatchObject({
         source: "web",
         customerId: null,
       });
-      await sentTo(FAKE_GROUP);
+      await sentTo(OWNER);
       expect(api.sent()).toHaveLength(1);
     }));
 
@@ -239,7 +248,7 @@ describe("orders from the Mini App", () => {
     }));
 
   it("fill the form with the customer's own data only", () =>
-    withCommits(async (db) => {
+    withOwner(async (db) => {
       const ask = async (headers = {}) => {
         const response = await me(
           new Request("https://shop.test", { headers }),
@@ -261,7 +270,7 @@ describe("orders from the Mini App", () => {
       });
       expect((await ask()).code).toBe(401);
       expect((await ask(signedBy(AZIZA, 25))).code).toBe(401);
-      await sentTo(FAKE_GROUP);
+      await sentTo(OWNER);
     }));
 
   it("announce the admin's click", () =>
@@ -384,21 +393,18 @@ describe("the webhook", () => {
     for (const { text } of sent) expect(text).toBe(messages.telegram.bot.hint);
   });
 
-  it("says nothing in a group but its id", async () => {
-    for (const text of ["Salom", "/start", "/start abc", "/id@boshqa_bot"]) {
+  it("says and does nothing in a group", async () => {
+    for (const text of ["Salom", "/start", "/start abc", "/id", "/tolovlar"]) {
       await update(textUpdate(AZIZA, text, -100555));
     }
-    await update(textUpdate(AZIZA, "/id", -100555));
-    await update(textUpdate(AZIZA, "/id@padarka_fake_bot", -100555));
-    for (const { text } of await sentTo(-100555, 2)) {
-      expect(text).toContain("<code>-100555</code>");
-    }
+    await update(messageUpdate(AZIZA, -100555, photoOf("chek")));
+    await update(messageUpdate(AZIZA, -100555, locationOf(41.3, 69.2)));
     await settled();
-    expect(api.sent()).toHaveLength(2);
+    expect(api.calls.filter(({ method }) => method !== "getMe")).toEqual([]);
   });
 
   it("connects an order to the first account only", () =>
-    withCommits(async (db) => {
+    withOwner(async (db) => {
       const variant = await addVariant(db);
       const { body } = await submit(
         orderInput(variant.id, { pickupAt: tomorrow() }),
@@ -415,11 +421,11 @@ describe("the webhook", () => {
       const customer = only(await db.select().from(schema.customers));
       expect(customer.telegramId).toBe(AZIZA.id);
       expect(only(await orders(db)).customerId).toBe(customer.id);
-      await sentTo(FAKE_GROUP);
+      await sentTo(OWNER);
     }));
 
   it("sends what was waiting for the permission to write", () =>
-    withCommits(async (db) => {
+    withOwner(async (db) => {
       react = ({ payload }) =>
         payload.chat_id === AZIZA.id
           ? { error_code: 403, description: "Forbidden: bot can't initiate" }
@@ -429,7 +435,7 @@ describe("the webhook", () => {
         orderInput(variant.id, { pickupAt: tomorrow() }),
         signedBy(AZIZA),
       );
-      await sentTo(FAKE_GROUP);
+      await sentTo(OWNER);
       react = () => null;
       await update(
         messageUpdate(AZIZA, undefined, {
@@ -500,9 +506,6 @@ describe("the start of the server", () => {
         };
         await until(() => count("setMyProfilePhoto") === 1);
         expect(count("setWebhook")).toBe(1);
-        expect(await server.getTelegramStatus()).toMatchObject({
-          setupFailure: "unreachable",
-        });
         react = () => null;
         // The photo is the last step; the next attempt is planned after it.
         while (!only(await db.select().from(schema.storeSettings)).botPhoto) {
@@ -511,6 +514,9 @@ describe("the start of the server", () => {
         for (let i = 0; i < 50; i++) {
           await new Promise((next) => setImmediate(next));
         }
+        expect(await server.getTelegramStatus()).toMatchObject({
+          setupFailure: "unreachable",
+        });
         await vi.advanceTimersByTimeAsync(5_000);
         await until(() => count("setChatMenuButton") === 2);
         expect(count("setWebhook")).toBe(1);
@@ -583,41 +589,26 @@ describe("the start of the server", () => {
     }));
 
   it("tells the owner how it is going", () =>
-    withCommits(async (db) => {
+    withOwner(async (db) => {
       server.startTelegram();
       await vi.waitFor(() => expect(server.botLink()).not.toBeNull());
       expect(await server.getTelegramStatus()).toEqual({
         username: "padarka_fake_bot",
         hasAppUrl: true,
         setupFailure: null,
-        group: { state: "on" },
         failures: [],
       });
 
       react = ({ method }) =>
-        method === "sendMessage" || method === "getChatMember"
+        method === "sendMessage"
           ? { error_code: 403, description: "Forbidden: bot was kicked" }
           : null;
       const variant = await addVariant(db);
       await submit(orderInput(variant.id, { pickupAt: tomorrow() }));
       await vi.waitFor(async () =>
         expect(await server.getTelegramStatus()).toMatchObject({
-          group: { state: "missing" },
           failures: [{ toAdmins: true, error: "blocked", count: 1 }],
         }),
       );
-
-      react = () => ({
-        error_code: 400,
-        description: "Bad Request: upgraded",
-        parameters: { migrate_to_chat_id: -100777 },
-      });
-      expect(await server.getTelegramStatus()).toMatchObject({
-        group: { state: "moved", id: -100777 },
-      });
-      react = () => "drop";
-      expect(await server.getTelegramStatus()).toMatchObject({
-        group: { state: "unknown" },
-      });
     }));
 });

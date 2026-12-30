@@ -8,6 +8,8 @@ import {
   orders,
   orderStatusHistory,
   payments,
+  productImages,
+  productVariants,
   receipts,
   storeSettings,
 } from "@/db/schema";
@@ -15,6 +17,8 @@ import { formatPrice } from "@/lib/format";
 import { typo } from "@/lib/text";
 import { messages } from "@/messages";
 import { shopClock } from "./pickup";
+import type { OrderLocation } from "./admin-types";
+import type { CollageProduct } from "./telegram-collage";
 import type { Telegram } from "./telegram-config";
 import type { PictureName } from "./telegram-pictures";
 
@@ -26,6 +30,8 @@ const MAX_TEXT = 4096;
 export const MAX_CAPTION = 1024;
 /** For the decision that is added later, with a reason of 300 characters. */
 export const RESULT_ROOM = 420;
+/** For what a paid order gets later: a map link, or that it is off. */
+const PAID_ROOM = 80;
 /** A name longer than this helps nobody to recognise the thing. */
 const MAX_NAME = 120;
 
@@ -46,6 +52,8 @@ export type Message = {
   buttons: Button[][];
   /** One of ours, only for the looks: without it the message still goes out. */
   picture?: PictureName;
+  /** Shown together in one picture, for the looks as well. */
+  products?: CollageProduct[];
   /** A file that somebody has sent to the bot. */
   file?: SentFile;
   /** More text will be added later, so this much has to stay free. */
@@ -71,15 +79,34 @@ export function clip(value: string, max: number): string {
 export const visibleLength = (html: string) =>
   html.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot);/g, "x").length;
 
+/**
+ * Parts that are each short enough for a message, with nothing left out. No tag
+ * of ours spans lines, and what people typed is far shorter than a message.
+ */
+export function splitHtml(html: string, room = 0): string[] {
+  const parts: string[] = [];
+  let part = "";
+  for (const line of html.split("\n")) {
+    const longer = part ? `${part}\n${line}` : line;
+    if (part && visibleLength(longer) > MAX_TEXT - room) {
+      parts.push(part.trimEnd());
+      part = line;
+    } else {
+      part = longer;
+    }
+  }
+  return [...parts, part];
+}
+
 const bold = (value: string) => `<b>${escapeHtml(value)}</b>`;
 
 export type MessageOrder = NonNullable<
   Awaited<ReturnType<typeof getMessageOrder>>
 >;
 
-/** Everything a message about an order needs, except for what is internal. */
+/** Everything that some message about an order needs. */
 export async function getMessageOrder(db: Db, orderId: number) {
-  const [order] = await db
+  const [row] = await db
     .select({
       id: orders.id,
       publicToken: orders.publicToken,
@@ -88,6 +115,9 @@ export async function getMessageOrder(db: Db, orderId: number) {
       customerName: orders.customerName,
       phone: orders.phone,
       deliveryAddress: orders.deliveryAddress,
+      lat: orders.deliveryLat,
+      lng: orders.deliveryLng,
+      locationVersion: orders.locationVersion,
       deliveryPrice: orders.deliveryPrice,
       pickupAt: orders.pickupAt,
       note: orders.note,
@@ -107,7 +137,10 @@ export async function getMessageOrder(db: Db, orderId: number) {
     // The settings table always has exactly one row.
     .innerJoin(storeSettings, sql`true`)
     .where(eq(orders.id, orderId));
-  if (!order) return null;
+  if (!row) return null;
+  const { lat, lng, ...order } = row;
+  const location: OrderLocation | null =
+    lat !== null && lng !== null ? { lat, lng } : null;
   const items = await db
     .select({
       productName: orderItems.productName,
@@ -134,11 +167,42 @@ export async function getMessageOrder(db: Db, orderId: number) {
   );
   return {
     ...order,
+    location,
     items,
     lastReceipt: lastReceipt ?? null,
     /** The server cancels only what nobody has paid for. */
     unpaid: byServer > 0,
   };
+}
+
+/** What was ordered with its first photos: one entry per product. */
+export async function getOrderProducts(
+  db: Db,
+  orderId: number,
+): Promise<CollageProduct[]> {
+  const rows = await db
+    .select({
+      name: orderItems.productName,
+      quantity: orderItems.quantity,
+      productId: productVariants.productId,
+      image: sql<string | null>`(
+        select ${productImages.path} from ${productImages}
+        where ${productImages.productId} = ${productVariants.productId}
+        order by ${productImages.sortOrder}, ${productImages.id} limit 1)`,
+    })
+    .from(orderItems)
+    // Not there any more when the product has been deleted since.
+    .leftJoin(productVariants, eq(productVariants.id, orderItems.variantId))
+    .where(eq(orderItems.orderId, orderId))
+    .orderBy(asc(orderItems.id));
+  const found = new Map<number | string, CollageProduct>();
+  for (const { productId, name, image, quantity } of rows) {
+    const key = productId ?? name;
+    const same = found.get(key);
+    if (same) same.quantity += quantity;
+    else found.set(key, { name: typo(name), image, quantity });
+  }
+  return [...found.values()];
 }
 
 export type MessageReceipt = NonNullable<
@@ -370,14 +434,9 @@ export function adminMessage(
   order: MessageOrder,
   { appUrl }: Pick<Telegram, "appUrl">,
   {
-    toGroup,
     receipt = null,
     alsoSentFor = [],
-  }: {
-    toGroup: boolean;
-    receipt?: MessageReceipt | null;
-    alsoSentFor?: number[];
-  },
+  }: { receipt?: MessageReceipt | null; alsoSentFor?: number[] } = {},
 ): Message {
   const { admin } = text;
   const number = text.order(order.orderNumber);
@@ -432,12 +491,11 @@ export function adminMessage(
   if (result) {
     return { html: `${html}\n\n${resultHtml(result)}`, buttons: [] };
   }
-  const place = { appUrl, toGroup, orderId: order.id };
   return {
     html,
     buttons: receipt
-      ? [...decisionButtons(receipt.id), ...panelButtons(place)]
-      : panelButtons(place),
+      ? [...decisionButtons(receipt.id), ...panelButtons(appUrl)]
+      : panelButtons(appUrl),
     ...(receipt && {
       file: { fileId: receipt.fileId, isDocument: receipt.isDocument },
       room,
@@ -445,25 +503,71 @@ export function adminMessage(
   };
 }
 
-export const panelButtons = ({
-  appUrl,
-  toGroup,
-  orderId,
-}: {
-  appUrl: string | null;
-  toGroup: boolean;
-  orderId: number;
-}): Button[][] => {
-  if (!appUrl) return [];
-  const label = text.admin.open;
-  return [
-    [
-      toGroup
-        ? { text: label, url: `${appUrl}/admin/buyurtmalar/${orderId}` }
-        : // Signs in with the Telegram account, so it works without a password.
-          { text: label, webApp: `${appUrl}/admin/telegram` },
-    ],
+/** Signs in with the Telegram account, so it works without a password. */
+export const panelButtons = (appUrl: string | null): Button[][] =>
+  appUrl
+    ? [[{ text: text.admin.open, webApp: `${appUrl}/admin/telegram` }]]
+    : [];
+
+const mapUrl = ({ lat, lng }: OrderLocation) =>
+  // Never in the form 1e-7, which maps do not read.
+  `https://yandex.uz/maps/?pt=${lng.toFixed(6)},${lat.toFixed(6)}&z=17&l=map`;
+
+/**
+ * A paid order, for the admin to pass on to the shops: with all they need to
+ * send it, and without prices and links to our own pages. Telegram drops the
+ * buttons from what is passed on.
+ */
+export function paidMessage(
+  order: MessageOrder,
+  products?: CollageProduct[],
+): Message {
+  const { admin } = text;
+  const { paid } = admin;
+  const items = order.items.map(
+    ({ productName, variantLabel, quantity }) =>
+      `• ${escapeHtml(typo(`${productName}, ${variantLabel}`))} ×\u00a0${quantity}`,
+  );
+  const lines = [
+    `✅ ${bold(paid.title)}`,
+    admin.orderLine(text.order(order.orderNumber)),
+    "",
+    ...items,
+    "",
+    `🚚 ${text.delivery}: ${bold(deliveryTime(order))}`,
+    `📍 ${escapeHtml(order.deliveryAddress)}`,
   ];
+  if (order.location) {
+    const url = escapeHtml(mapUrl(order.location));
+    lines.push(`🗺 <a href="${url}">${paid.map}</a>`);
+  }
+  lines.push(
+    `👤 ${escapeHtml(order.customerName)}`,
+    `📞 ${escapeHtml(order.phone)}`,
+  );
+  if (order.cardText) {
+    lines.push("", `💌 ${bold(admin.card)}`, escapeHtml(order.cardText));
+  }
+  if (order.note) {
+    lines.push("", `📝 ${bold(admin.note)}`, escapeHtml(order.note));
+  }
+  if (order.status === "cancelled") {
+    lines.push("", `✖️ ${bold(paid.cancelled)}`);
+  }
+  return {
+    html: lines.join("\n"),
+    buttons: stepButtons(order),
+    room: PAID_ROOM,
+    products,
+  };
+}
+
+const stepButtons = ({ id, status }: MessageOrder): Button[][] => {
+  const { onTheWay, delivered } = text.admin.paid;
+  if (status === "confirmed") return [[{ text: onTheWay, data: `way:${id}` }]];
+  return status === "on_the_way"
+    ? [[{ text: delivered, data: `done:${id}` }]]
+    : [];
 };
 
 export const decisionButtons = (receiptId: number): Button[][] => [

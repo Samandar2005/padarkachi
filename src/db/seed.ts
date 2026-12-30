@@ -150,6 +150,55 @@ const catalog: SeedCategory[] = [
     ],
   },
   {
+    slug: "shokoladlar",
+    name: "Shokoladlar",
+    products: [
+      {
+        slug: "shokolad-toplami",
+        name: "Shokolad to'plami",
+        description: "Namuna: lentali qutidagi turli shokoladlar.",
+        isFeatured: true,
+        variants: [{ label: "30 dona", price: 185_000, stock: 10 }],
+      },
+      {
+        slug: "import-shokoladlar",
+        name: "Import shokoladlar",
+        description: "Namuna: chetdan keltirilgan uchta shokolad.",
+        variants: [{ label: "3 dona", price: 95_000, stock: 15 }],
+      },
+    ],
+  },
+  {
+    slug: "kichik-sovgalar",
+    name: "Kichik sovg'alar",
+    products: [
+      {
+        slug: "yumshoq-quyoncha",
+        name: "Yumshoq quyoncha",
+        description: "Namuna: chetdan keltirilgan yumshoq o'yinchoq.",
+        variants: [{ label: "30 sm", price: 120_000, stock: 8 }],
+      },
+      {
+        slug: "oy-chirogi",
+        name: "Oy chirog'i",
+        description: "Namuna: yotoqxona uchun oy shaklidagi chiroq.",
+        variants: [{ label: "15 sm", price: 160_000, stock: 6 }],
+      },
+    ],
+  },
+  {
+    slug: "texnika",
+    name: "Texnika",
+    products: [
+      {
+        slug: "soch-feni",
+        name: "Soch feni",
+        description: "Namuna: uy uchun soch feni.",
+        variants: [{ label: "Pushti", price: 450_000, stock: 4 }],
+      },
+    ],
+  },
+  {
     slug: "qadoq",
     name: "Qadoq",
     products: [

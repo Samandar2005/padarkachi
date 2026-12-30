@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -193,6 +194,8 @@ export const customers = pgTable("customers", {
   name: text("name").notNull(),
   /** Telegram does not share the phone number until the customer types it. */
   phone: text("phone"),
+  /** The bot's button for the location is on their screen, see the bot. */
+  asksLocation: boolean("asks_location").notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -230,6 +233,11 @@ export const orders = pgTable(
     customerName: text("customer_name").notNull(),
     phone: text("phone").notNull(),
     deliveryAddress: text("delivery_address").notNull(),
+    /** Only for the shop: it never leaves for the public page or the log. */
+    deliveryLat: doublePrecision("delivery_lat"),
+    deliveryLng: doublePrecision("delivery_lng"),
+    /** Counts the locations of this order, so that each one is sent once. */
+    locationVersion: integer("location_version").notNull().default(0),
     /** Part of `total`. Null: agreed by phone and paid to the courier. */
     deliveryPrice: money("delivery_price"),
     /** When the customer wants the delivery. */
@@ -252,6 +260,15 @@ export const orders = pgTable(
       .where(sql`${t.status} = 'new'`),
     check("orders_total_not_negative", sql`${t.total} >= 0`),
     check("orders_delivery_price_not_negative", sql`${t.deliveryPrice} >= 0`),
+    check(
+      "orders_location_complete",
+      sql`(${t.deliveryLat} is null) = (${t.deliveryLng} is null)`,
+    ),
+    check("orders_delivery_lat_range", sql`${t.deliveryLat} between -90 and 90`),
+    check(
+      "orders_delivery_lng_range",
+      sql`${t.deliveryLng} between -180 and 180`,
+    ),
   ],
 );
 
@@ -388,7 +405,7 @@ export const receipts = pgTable(
 
 // Telegram
 
-/** `admin_...` goes to an admin or to the group, the rest to the customer. */
+/** `admin_...` goes to an admin, the rest to the customer. */
 export const telegramMessageKind = pgEnum("telegram_message_kind", [
   "order_created",
   "order_confirmed",
@@ -398,6 +415,10 @@ export const telegramMessageKind = pgEnum("telegram_message_kind", [
   "receipt_rejected",
   "admin_new_order",
   "admin_receipt",
+  /** Paid: ready to be passed on to the shops. */
+  "admin_paid",
+  /** The pin on the map that goes with it. */
+  "admin_location",
 ]);
 
 export const telegramMessageStatus = pgEnum("telegram_message_status", [
@@ -421,7 +442,10 @@ export const telegramMessages = pgTable(
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
     kind: telegramMessageKind("kind").notNull(),
-    /** Whom an `admin_...` message goes to; null for the group. */
+    /**
+     * Whom an `admin_...` message goes to. Null only in rows from the time of
+     * the admin group, which are not sent any more.
+     */
     adminId: integer("admin_id").references(() => admins.id, {
       onDelete: "cascade",
     }),
@@ -429,6 +453,8 @@ export const telegramMessages = pgTable(
     receiptId: integer("receipt_id").references(() => receipts.id, {
       onDelete: "cascade",
     }),
+    /** Which `orders.location_version` an `admin_location` is about. */
+    locationVersion: integer("location_version"),
     status: telegramMessageStatus("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
     /** While a sender works on the row, the time another one may take over. */
@@ -441,7 +467,7 @@ export const telegramMessages = pgTable(
   (t) => [
     // Nobody is told the same thing twice.
     unique("telegram_messages_once")
-      .on(t.orderId, t.kind, t.receiptId, t.adminId)
+      .on(t.orderId, t.kind, t.receiptId, t.adminId, t.locationVersion)
       .nullsNotDistinct(),
     index("telegram_messages_pending_idx")
       .on(t.nextAttemptAt)
@@ -473,6 +499,35 @@ export const telegramReceiptCopies = pgTable(
     primaryKey({ columns: [t.chatId, t.messageId] }),
     index("telegram_receipt_copies_open_idx")
       .on(t.receiptId)
+      .where(sql`${t.finishedAt} is null`),
+  ],
+);
+
+/**
+ * Every message about a paid order, with the button for its next step. What it
+ * shows is compared with the order, so a change made anywhere reaches them all.
+ */
+export const telegramOrderCopies = pgTable(
+  "telegram_order_copies",
+  {
+    chatId: bigint("chat_id", { mode: "number" }).notNull(),
+    messageId: integer("message_id").notNull(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    isCaption: boolean("is_caption").notNull(),
+    /** Null when nobody knows, and it has to be written anew. */
+    shownStatus: orderStatus("shown_status"),
+    shownLocation: integer("shown_location"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamptz("next_attempt_at").notNull().defaultNow(),
+    /** Nothing will change any more, or it could not be changed. */
+    finishedAt: timestamptz("finished_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.chatId, t.messageId] }),
+    index("telegram_order_copies_open_idx")
+      .on(t.orderId)
       .where(sql`${t.finishedAt} is null`),
   ],
 );

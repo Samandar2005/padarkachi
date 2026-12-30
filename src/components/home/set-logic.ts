@@ -6,6 +6,7 @@ export const MAX_GREETING = 90;
 export const FLOWERS = "gullar";
 export const PERFUMES = "atirlar";
 export const COSMETICS = "kosmetika";
+export const CHOCOLATE = "shokoladlar";
 
 /** Only flowers stand tall, behind everything else. */
 export const isTall = (category: string) => category === FLOWERS;
@@ -53,6 +54,7 @@ export type Hint =
   | "startWithFlowers"
   | "start"
   | "addFlowers"
+  | "addChocolate"
   | "addPerfume"
   | "addCosmetics"
   | "writeGreeting"
@@ -80,6 +82,7 @@ export function nextHint({
   }
   if (inBox.length >= MAX_SET_ITEMS) return "full";
   if (missing(FLOWERS)) return "addFlowers";
+  if (missing(CHOCOLATE)) return "addChocolate";
   if (missing(PERFUMES)) return "addPerfume";
   if (missing(COSMETICS)) return "addCosmetics";
   return greeting.trim() === "" ? "writeGreeting" : "ready";

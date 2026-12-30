@@ -45,10 +45,13 @@ describe("seed", () => {
         "Gullar",
         "Atirlar",
         "Kosmetika",
+        "Shokoladlar",
+        "Kichik sovg'alar",
+        "Texnika",
         "Qadoq",
       ]);
-      expect(products).toHaveLength(13);
-      expect(images).toHaveLength(13);
+      expect(products).toHaveLength(18);
+      expect(images).toHaveLength(18);
       expect(products.filter((row) => row.isGiftBox)).toHaveLength(1);
       expect(variants.length).toBeGreaterThan(products.length);
       expect(products.filter((row) => !row.isActive)).toHaveLength(1);

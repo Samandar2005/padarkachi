@@ -3,7 +3,7 @@ import { formatPrice } from "@/lib/format";
 import { messages } from "@/messages";
 import type { CartItem, LineProblem, QuotedLine } from "@/server/cart";
 import type { CreateOrderError, OrderStatus } from "@/server/orders";
-import type { PaymentState } from "@/server/admin-types";
+import type { OrderLocation, PaymentState } from "@/server/admin-types";
 
 // Everything about ordering that needs neither React nor the browser.
 
@@ -103,7 +103,11 @@ export function readForm(
 
 /* One submit and its key. */
 
-export type OrderContent = FormInput & { items: CartItem[]; total: number };
+export type OrderContent = FormInput & {
+  items: CartItem[];
+  total: number;
+  location: OrderLocation | null;
+};
 
 export type Attempt = {
   key: string;
@@ -119,6 +123,7 @@ const fingerprint = ({ items, ...content }: OrderContent) =>
     items
       .map((item) => [item.variantId, item.quantity])
       .sort(([a = 0], [b = 0]) => a - b),
+    content.location && [content.location.lat, content.location.lng],
   ]);
 
 /** The same content keeps its key, so the server finds the first order. */
@@ -143,6 +148,22 @@ function parseObject(json: string | null): Record<string, unknown> {
 
 const isText = (value: unknown) => typeof value === "string";
 
+/** Six decimals are about ten centimetres; null for anything but a place. */
+export function readLocation(value: unknown): OrderLocation | null {
+  const { lat, lng } = (value ?? {}) as Partial<OrderLocation>;
+  const round = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
+  return typeof lat === "number" &&
+    typeof lng === "number" &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
+    ? { lat: round(lat), lng: round(lng) }
+    : null;
+}
+
+/** The place on Yandex Maps, which takes the longitude first. */
+export const mapUrl = ({ lat, lng }: OrderLocation): string =>
+  `https://yandex.uz/maps/?pt=${lng},${lat}&z=17&l=map`;
+
 /** Null for anything that is not an attempt saved by this version. */
 export function parseAttempt(json: string | null): Attempt | null {
   const saved = parseObject(json) as Partial<Attempt>;
@@ -152,15 +173,21 @@ export function parseAttempt(json: string | null): Attempt | null {
     typeof content?.total === "number" &&
     Array.isArray(content.items) &&
     FIELDS.every((field) => isText(content[field]))
-    ? (saved as Attempt)
+    ? // One saved before locations has none.
+      ({
+        ...saved,
+        content: { ...content, location: readLocation(content.location) },
+      } as Attempt)
     : null;
 }
 
-export type Draft = Omit<FormInput, "cardText">;
+export type Draft = Omit<FormInput, "cardText"> & {
+  location: OrderLocation | null;
+};
 
 export function parseDraft(json: string | null): Draft {
   const saved = parseObject(json);
-  const read = (field: keyof Draft) => {
+  const read = (field: Exclude<keyof Draft, "location">) => {
     const value = saved[field];
     return typeof value === "string" ? value : "";
   };
@@ -170,6 +197,7 @@ export function parseDraft(json: string | null): Draft {
     deliveryAddress: read("deliveryAddress"),
     pickupAt: read("pickupAt"),
     note: read("note"),
+    location: readLocation(saved.location),
   };
 }
 

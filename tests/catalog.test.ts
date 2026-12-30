@@ -92,12 +92,12 @@ describe("product list", () => {
 
       const pages = await Promise.all(
         [1, 2, 3, 4].map((page) =>
-          listProducts(db, { sort: "price_desc", page, pageSize: 4 }),
+          listProducts(db, { sort: "price_desc", page, pageSize: 6 }),
         ),
       );
-      // Eleven, because one of the twelve seeded products is hidden.
-      expect(pages.map((page) => page.items.length)).toEqual([4, 4, 3, 0]);
-      expect(pages.every((page) => page.total === 11)).toBe(true);
+      // Sixteen, because one of the seventeen seeded products is hidden.
+      expect(pages.map((page) => page.items.length)).toEqual([6, 6, 4, 0]);
+      expect(pages.every((page) => page.total === 16)).toBe(true);
       expect(pages[0]?.pageCount).toBe(3);
       const prices = pages.flatMap((page) => page.items.map((i) => i.price));
       expect(prices).toEqual(prices.toSorted((a, b) => b - a));
@@ -114,8 +114,8 @@ describe("product list", () => {
         );
       // The gift box costs 45 000 and must not show up.
       expect(await prices(64_999)).toEqual([]);
-      expect(await prices(95_000)).toEqual([65_000, 95_000]);
-      expect(await prices(NaN)).toHaveLength(11);
+      expect(await prices(95_000)).toEqual([65_000, 95_000, 95_000]);
+      expect(await prices(NaN)).toHaveLength(16);
     }));
 
   it("names the variant when there is only one", () =>
@@ -229,6 +229,9 @@ describe("set builder", () => {
         ["gullar", 3],
         ["atirlar", 3],
         ["kosmetika", 3],
+        ["shokoladlar", 2],
+        ["kichik-sovgalar", 2],
+        ["texnika", 1],
       ]);
       expect(categories[0]?.products[0]).toMatchObject({
         slug: "qizil-atirgullar-guldastasi",

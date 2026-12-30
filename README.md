@@ -112,6 +112,6 @@ proxy_set_header X-Forwarded-Proto $scheme;
 
 Yuklangan suratlar `UPLOAD_DIR` papkasida (standart: `uploads/`) turadi: ilova unga yoza olishi, u yangilashda o'chib ketmasligi va zaxira nusxaga kirishi kerak.
 
-Telegram uchun `.env` ga `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID` va `APP_URL` (https) yoziladi, izohi `.env.example` da. Tokensiz sayt Telegram qismlarisiz ishlaydi. Haqiqiy botsiz sinash: `npx tsx scripts/fake-telegram.ts`.
+Telegram uchun `.env` ga `TELEGRAM_BOT_TOKEN` va `APP_URL` (https) yoziladi, izohi `.env.example` da. Tokensiz sayt Telegram qismlarisiz ishlaydi. Haqiqiy botsiz sinash: `npx tsx scripts/fake-telegram.ts`.
 
 Cheklov hisoblari xotirada turadi: ilova qayta ishga tushsa, nolga qaytadi.

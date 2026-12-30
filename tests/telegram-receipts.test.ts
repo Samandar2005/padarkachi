@@ -9,7 +9,6 @@ import { saveCustomer } from "@/server/telegram-customers";
 import { visibleLength } from "@/server/telegram-texts";
 import {
   documentOf,
-  FAKE_GROUP,
   FAKE_TOKEN,
   photoOf,
   type FakeUser,
@@ -32,6 +31,7 @@ const text = messages.telegram.bot;
 
 const EGASI: FakeUser = { id: 501, first_name: "Egasi" };
 const SHERIK: FakeUser = { id: 502, first_name: "Sherik" };
+const YORDAMCHI: FakeUser = { id: 503, first_name: "Yordamchi" };
 
 // The number of receipts per person is limited, so everybody is new.
 let people = 1000;
@@ -143,10 +143,11 @@ describe("a customer", () => {
       expect((await lastTo(bobur.id, 2)).text).toBe(text.greeting);
     }));
 
-  it("sends a photo, and it is passed on to the admins and the group", () =>
+  it("sends a photo, and it is passed on to every admin", () =>
     withCommits(async (db) => {
       await connected(db, EGASI);
       await connected(db, SHERIK);
+      await connected(db, YORDAMCHI);
       const aziza = newCustomer();
       const order = await place(db, aziza, { note: "Eshik <oldida>" });
       await send(aziza, photoOf("chek"));
@@ -163,7 +164,7 @@ describe("a customer", () => {
         state: "waiting",
       });
 
-      for (const chat of [EGASI.id, SHERIK.id, FAKE_GROUP]) {
+      for (const chat of [EGASI.id, SHERIK.id, YORDAMCHI.id]) {
         const notice = await noticeTo(chat);
         expect(notice.photo).toBe("chek-large");
         for (const part of [
@@ -178,19 +179,13 @@ describe("a customer", () => {
           expect(notice.text).toContain(part);
         }
         expect(dataOf(notice)).toEqual([`ok:${receipt.id}`, `no:${receipt.id}`]);
-        const open = buttonsOf(notice).at(-1);
-        // A Mini App cannot be opened from a group.
-        if (chat === FAKE_GROUP) {
-          expect(open?.url).toBe(
-            `https://shop.test/admin/buyurtmalar/${order.id}`,
-          );
-        } else {
-          expect(open?.web_app?.url).toBe("https://shop.test/admin/telegram");
-        }
+        expect(buttonsOf(notice).at(-1)?.web_app?.url).toBe(
+          "https://shop.test/admin/telegram",
+        );
       }
       await settled();
       // The new order and the receipt, once each.
-      for (const chat of [EGASI.id, SHERIK.id, FAKE_GROUP]) {
+      for (const chat of [EGASI.id, SHERIK.id, YORDAMCHI.id]) {
         expect(sentTo(chat)).toHaveLength(2);
       }
     }));
@@ -394,17 +389,18 @@ describe("a customer", () => {
 });
 
 describe("an admin", () => {
-  /** An order with a receipt that all admins and the group have got. */
+  /** An order with a receipt that all admins have got. */
   async function waiting(db: TestDb) {
     const egasi = await connected(db, EGASI);
     const sherik = await connected(db, SHERIK);
+    await connected(db, YORDAMCHI);
     const aziza = newCustomer();
     const order = await place(db, aziza);
     await send(aziza, photoOf(`chek-${aziza.id}`));
     const copies = [
       await noticeTo(EGASI.id),
       await noticeTo(SHERIK.id),
-      await noticeTo(FAKE_GROUP),
+      await noticeTo(YORDAMCHI.id),
     ] as const;
     const receipt = only(await receiptsOf(db, order.id));
     return { egasi, sherik, aziza, order, receipt, copies };
@@ -459,7 +455,7 @@ describe("an admin", () => {
         press(EGASI, `ok:${receipt.id}`, copies[0]),
         press(EGASI, `ok:${receipt.id}`, copies[0]),
         press(SHERIK, `ok:${receipt.id}`, copies[1]),
-        press(SHERIK, `why:${receipt.id}:0`, copies[2]),
+        press(YORDAMCHI, `why:${receipt.id}:0`, copies[2]),
       ]);
       const done = Object.values(text.admin.done);
       expect(
@@ -519,43 +515,37 @@ describe("an admin", () => {
   it("writes a reason, even after the server has started anew", () =>
     withCommits(async (db) => {
       const { order, receipt, copies, aziza } = await waiting(db);
-      await press(EGASI, `other:${receipt.id}`, copies[2]);
+      await press(EGASI, `other:${receipt.id}`, copies[0]);
       await vi.waitFor(() =>
-        expect(sentTo(FAKE_GROUP).at(-1)?.reply_markup).toMatchObject({
+        expect(sentTo(EGASI.id).at(-1)?.reply_markup).toMatchObject({
           force_reply: true,
-          selective: true,
         }),
       );
-      const question = sentTo(FAKE_GROUP).at(-1);
-      expect(question?.text).toContain(`tg://user?id=${EGASI.id}`);
+      const question = sentTo(EGASI.id).at(-1);
       await vi.waitFor(async () =>
         expect(await db.$count(schema.telegramReasonQuestions)).toBe(1),
       );
       delete (globalThis as Record<string, unknown>).__padarkaTelegram;
 
       const reply = (from: FakeUser, reason: string) =>
-        say(from, reason, FAKE_GROUP, {
+        say(from, reason, undefined, {
           reply_to_message: {
             message_id: question?.message_id,
-            chat: { id: FAKE_GROUP, type: "supergroup" },
+            chat: { id: from.id, type: "private" },
             from: { id: 1000000001, is_bot: true, first_name: "Bot" },
             text: "?",
           },
         });
-      const before = sentTo(FAKE_GROUP).length;
-      // Somebody else in the group, then something that is no reason.
-      await reply(newCustomer(), "Menimcha bo‘lmaydi");
-      await settled();
-      expect(sentTo(FAKE_GROUP)).toHaveLength(before);
+      const before = sentTo(EGASI.id).length;
       await reply(EGASI, "x".repeat(301));
-      expect((await lastTo(FAKE_GROUP, before + 1)).text).toBe(
+      expect((await lastTo(EGASI.id, before + 1)).text).toBe(
         text.admin.badReason,
       );
       expect((await paymentOf(db, order.id)).status).toBe("waiting_approval");
 
       await reply(EGASI, "Chekda <boshqa> karta");
       await closedWith(copies, "Sabab: Chekda &lt;boshqa&gt; karta");
-      expect((await lastTo(FAKE_GROUP, before + 2)).text).toContain(
+      expect((await lastTo(EGASI.id, before + 2)).text).toContain(
         text.admin.done.rejected,
       );
       await vi.waitFor(() =>
@@ -563,7 +553,7 @@ describe("an admin", () => {
       );
 
       await reply(EGASI, "Yana bir sabab");
-      expect((await lastTo(FAKE_GROUP, before + 3)).text).toContain(
+      expect((await lastTo(EGASI.id, before + 3)).text).toContain(
         "Avval hal qilingan",
       );
     }));
@@ -833,6 +823,7 @@ describe("an admin", () => {
   it("hears about an order that came while the bot was blocked", () =>
     withCommits(async (db) => {
       await connected(db, EGASI);
+      await connected(db, YORDAMCHI);
       shop.control.react = ({ payload }) =>
         payload.chat_id === EGASI.id
           ? { error_code: 403, description: "Forbidden: bot was blocked" }
@@ -840,7 +831,7 @@ describe("an admin", () => {
       const aziza = newCustomer();
       await place(db, aziza);
       await send(aziza, photoOf("chek"));
-      await noticeTo(FAKE_GROUP);
+      await noticeTo(YORDAMCHI.id);
       await vi.waitFor(async () =>
         expect(
           await db.$count(schema.telegramMessages, sql`status = 'failed'`),
@@ -856,6 +847,7 @@ describe("an admin", () => {
     withCommits(async (db) => {
       await connected(db, EGASI);
       await connected(db, SHERIK);
+      await connected(db, YORDAMCHI);
       const { sendDueMessages } = await import("@/server/telegram-outbox");
       const { createSender } = await import("@/server/telegram-send");
       const { getTelegram } = await import("@/server/telegram-config");
@@ -882,7 +874,7 @@ describe("an admin", () => {
           sendDueMessages(db, createSender(telegram)),
         ),
       );
-      for (const chat of [EGASI.id, SHERIK.id, FAKE_GROUP]) {
+      for (const chat of [EGASI.id, SHERIK.id, YORDAMCHI.id]) {
         const texts = sentTo(chat).map((message) => message.text);
         expect(texts).toHaveLength(8);
         expect(new Set(texts).size).toBe(8);

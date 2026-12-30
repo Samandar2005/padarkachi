@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# On the demo server: asks for the Telegram settings, writes them into .env and
-# restarts the site. What is typed for the token is not shown and not logged.
+# On the demo server: asks for the bot token, writes it into .env and restarts the
+# site. What is typed is not shown and not logged.
 #
 #   sudo bash /opt/padarka/scripts/server-telegram.sh
 #
@@ -27,12 +27,6 @@ if [ -n "$token" ]; then
   save TELEGRAM_BOT_TOKEN "$token"
 fi
 unset token
-
-read -rp "Guruh raqami, masalan -1001234567890 (hozircha yo'q bo'lsa Enter): " group
-if [ -n "$group" ]; then
-  [[ $group =~ ^-?[1-9][0-9]{0,15}$ ]] || { echo "Guruh raqami noto'g'ri, u saqlanmadi."; exit 1; }
-  save TELEGRAM_ADMIN_CHAT_ID "$group"
-fi
 
 systemctl restart padarka
 for _ in $(seq 20); do

@@ -2,23 +2,32 @@ import {
   and,
   asc,
   count,
+  desc,
   eq,
+  gt,
   gte,
   inArray,
   isNotNull,
   isNull,
   lte,
   ne,
+  not,
+  notExists,
+  or,
   sql,
 } from "drizzle-orm";
+import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db/client";
 import {
   admins,
+  orders,
   receipts,
   telegramMessageKind,
   telegramMessages,
+  telegramOrderCopies,
   telegramReceiptCopies,
 } from "@/db/schema";
+import type { OrderLocation } from "./admin-types";
 import type { OrderStatus } from "./orders";
 import { alsoSentFor } from "./receipts";
 import {
@@ -34,6 +43,8 @@ import {
   customerMessage,
   getMessageOrder,
   getMessageReceipt,
+  getOrderProducts,
+  paidMessage,
   type Message,
   type MessageOrder,
   type MessageReceipt,
@@ -50,8 +61,8 @@ const HOUR = 60 * MINUTE;
 const LEASE = MINUTE;
 /** Later than this, a message would confuse more than it helps. */
 const MAX_AGE = 12 * HOUR;
-/** But a receipt has to be checked for as long as it waits. */
-const MAX_RECEIPT_AGE = 7 * 24 * HOUR;
+/** But receipts have to be checked, and paid orders sent, however late. */
+const MAX_WORK_AGE = 7 * 24 * HOUR;
 /** The last pause repeats until the message is too old. */
 const PAUSES = [20 * SECOND, MINUTE, 5 * MINUTE, 15 * MINUTE, 60 * MINUTE];
 /** Buttons that stay on are only ugly: pressing them changes nothing. */
@@ -61,11 +72,21 @@ type Kind = (typeof telegramMessageKind.enumValues)[number];
 export type AdminKind = Extract<Kind, `admin_${string}`>;
 export type CustomerKind = Exclude<Kind, AdminKind>;
 
-const ADMIN_KINDS: AdminKind[] = ["admin_new_order", "admin_receipt"];
+const ADMIN_KINDS: AdminKind[] = [
+  "admin_new_order",
+  "admin_receipt",
+  "admin_paid",
+  "admin_location",
+];
 const isForAdmins = (kind: Kind) => ADMIN_KINDS.some((name) => name === kind);
 
+/** What an admin has to act on, so the status alone does not outdate it. */
+type WorkKind = "admin_receipt" | "admin_paid" | "admin_location";
+const isWork = (kind: Kind): kind is WorkKind =>
+  kind === "admin_receipt" || kind === "admin_paid" || kind === "admin_location";
+
 /** The status a message tells about. With any other one it is out of date. */
-const ABOUT: Record<Exclude<Kind, "admin_receipt">, OrderStatus> = {
+const ABOUT: Record<Exclude<Kind, WorkKind>, OrderStatus> = {
   order_created: "new",
   order_confirmed: "confirmed",
   order_on_the_way: "on_the_way",
@@ -80,9 +101,10 @@ export type News = {
   /** Null when the order is not connected to a Telegram account. */
   customerId: number | null;
   customer?: CustomerKind;
-  /** Goes to every connected admin, and to the group if there is one. */
+  /** Goes to every connected admin. */
   admins?: AdminKind;
   receiptId?: number;
+  locationVersion?: number;
 };
 
 /** Call it in the transaction that makes the news. */
@@ -106,9 +128,6 @@ export async function queueMessages(
     for (const { id } of connected) {
       rows.push({ kind: news.admins, adminId: id });
     }
-    if (telegram.adminChatId !== null) {
-      rows.push({ kind: news.admins, adminId: null });
-    }
   }
   if (rows.length === 0) return;
   await tx
@@ -118,6 +137,7 @@ export async function queueMessages(
         ...row,
         orderId: news.orderId,
         receiptId: news.receiptId ?? null,
+        locationVersion: news.locationVersion ?? null,
         nextAttemptAt: now,
         createdAt: now,
       })),
@@ -125,17 +145,42 @@ export async function queueMessages(
     .onConflictDoNothing();
 }
 
+/**
+ * The pin for an order that is paid. Every location of the order goes out once.
+ * Call it in the transaction that holds the lock of the order.
+ */
+export async function queueLocation(
+  tx: Db,
+  telegram: Telegram | null,
+  order: { id: number; customerId: number | null; locationVersion: number },
+  now: Date,
+): Promise<void> {
+  const { id, customerId, locationVersion } = order;
+  // No location has ever been given.
+  if (locationVersion === 0) return;
+  await queueMessages(
+    tx,
+    telegram,
+    { orderId: id, customerId, admins: "admin_location", locationVersion },
+    now,
+  );
+}
+
 export type Sender = {
   telegram: Telegram;
   send: (chatId: number, message: Message) => Promise<SentMessage>;
+  /** A pin, as an answer to the message about its order if that is known. */
+  sendLocation: (
+    chatId: number,
+    location: OrderLocation,
+    replyTo: number | null,
+  ) => Promise<unknown>;
   /** Changes a message; null leaves its text and only takes the buttons off. */
   edit: (
     chatId: number,
-    message: SentMessage,
-    html: string | null,
+    sent: SentMessage,
+    message: Message | null,
   ) => Promise<unknown>;
-  /** Where the admin group is now, if it has moved. */
-  movedGroup: number | null;
 };
 
 export type Round = {
@@ -181,13 +226,30 @@ export async function sendDueMessages(
     const end = endOfRound(await deliver(db, sender, row, clock()), clock());
     if (end) return end;
   }
-  // Second, so that a receipt decided on while it was being sent is found.
-  return closeCopies(db, sender, clock);
+  // After them, so that what was decided on while it was being sent is found.
+  const closed = await closeCopies(db, sender, clock);
+  return closed ?? (await updateOrderCopies(db, sender, clock)) ?? {};
 }
 
 type Row = typeof telegramMessages.$inferSelect;
 
+/** Notes down a message with buttons, after it has left. */
+type Remember = ((now: Date) => Promise<void>) | null;
+
 async function claim(db: Db, now: Date): Promise<Row | undefined> {
+  // A pin says nothing about its order, so it waits for the message that does.
+  const paid = alias(telegramMessages, "paid");
+  const paidIsWaiting = db
+    .select({ id: paid.id })
+    .from(paid)
+    .where(
+      and(
+        eq(paid.orderId, telegramMessages.orderId),
+        eq(paid.adminId, telegramMessages.adminId),
+        eq(paid.kind, "admin_paid"),
+        eq(paid.status, "pending"),
+      ),
+    );
   const due = db
     .select({ id: telegramMessages.id })
     .from(telegramMessages)
@@ -195,11 +257,15 @@ async function claim(db: Db, now: Date): Promise<Row | undefined> {
       and(
         eq(telegramMessages.status, "pending"),
         lte(telegramMessages.nextAttemptAt, now),
+        or(
+          ne(telegramMessages.kind, "admin_location"),
+          notExists(paidIsWaiting),
+        ),
       ),
     )
     .orderBy(asc(telegramMessages.nextAttemptAt), asc(telegramMessages.id))
     .limit(1)
-    .for("update", { skipLocked: true });
+    .for("update", { of: telegramMessages, skipLocked: true });
   const [row] = await db
     .update(telegramMessages)
     .set({
@@ -218,37 +284,29 @@ async function deliver(db: Db, sender: Sender, row: Row, now: Date) {
     error: TelegramFailure | "expired" | null = null,
   ) => update(db, row, { status, error, finishedAt: now });
 
-  const toAdmins = isForAdmins(row.kind);
-  const toGroup = toAdmins && row.adminId === null;
   const order = await getMessageOrder(db, row.orderId);
-  const chatId = toGroup
-    ? (sender.movedGroup ?? sender.telegram.adminChatId)
-    : row.adminId !== null
+  const chatId =
+    row.adminId !== null
       ? await adminChat(db, row.adminId)
-      : order?.telegramId;
-  const message = order && (await compose(db, sender.telegram, row, order));
-  if (!chatId || !message) {
+      : // Without an admin it was meant for the group of old.
+        isForAdmins(row.kind)
+        ? null
+        : order?.telegramId;
+  const send =
+    order && chatId && (await prepare(db, sender, row, order, chatId));
+  if (!send) {
     await close("skipped");
     return null;
   }
   const age = now.getTime() - row.createdAt.getTime();
-  if (age > (row.kind === "admin_receipt" ? MAX_RECEIPT_AGE : MAX_AGE)) {
+  if (age > (isWork(row.kind) ? MAX_WORK_AGE : MAX_AGE)) {
     await close("failed", (row.error as TelegramFailure | null) ?? "expired");
     return null;
   }
 
-  let sentTo = chatId;
-  let sent: SentMessage;
+  let remember: Remember;
   try {
-    try {
-      sent = await sender.send(chatId, message);
-    } catch (error) {
-      const { movedTo } = readFailure(error);
-      if (!toGroup || movedTo === undefined) throw error;
-      sender.movedGroup = movedTo;
-      sentTo = movedTo;
-      sent = await sender.send(movedTo, message);
-    }
+    remember = await send();
   } catch (error) {
     const call = readFailure(error);
     logTelegramError(`message ${row.id}`, error);
@@ -262,9 +320,7 @@ async function deliver(db: Db, sender: Sender, row: Row, now: Date) {
     }
     return call;
   }
-  if (row.kind === "admin_receipt" && row.receiptId !== null) {
-    await rememberCopy(db, row.receiptId, sentTo, sent, now);
-  }
+  await remember?.(now);
   await close("sent");
   return null;
 }
@@ -278,24 +334,43 @@ async function adminChat(db: Db, adminId: number): Promise<number | null> {
   return admin?.telegramId ?? null;
 }
 
-/** Null when something newer has overtaken the message. */
-async function compose(
+/** The call to make. Null when something newer has overtaken the message. */
+async function prepare(
   db: Db,
-  telegram: Telegram,
-  { kind, receiptId, adminId }: Row,
+  sender: Sender,
+  { kind, receiptId, locationVersion }: Row,
   order: MessageOrder,
-): Promise<Message | null> {
-  const toGroup = adminId === null;
+  chatId: number,
+): Promise<(() => Promise<Remember>) | null> {
+  const { telegram } = sender;
   if (kind === "admin_receipt") {
     // Only the receipt itself counts here, whatever else happens to the order.
     const receipt = receiptId && (await getMessageReceipt(db, receiptId));
     if (!receipt || receipt.state !== "waiting") return null;
-    return receiptMessage(db, telegram, order, receipt, toGroup);
+    const message = await receiptMessage(db, telegram, order, receipt);
+    return async () => {
+      const sent = await sender.send(chatId, message);
+      return (now) => rememberCopy(db, receipt.id, chatId, sent, now);
+    };
+  }
+  if (kind === "admin_paid" || kind === "admin_location") {
+    if (!isToSend(order)) return null;
+    if (kind === "admin_location") {
+      const { location } = order;
+      if (!location || order.locationVersion !== locationVersion) return null;
+      const replyTo = await findOrderCopy(db, order.id, chatId);
+      return async () => {
+        await sender.sendLocation(chatId, location, replyTo);
+        return null;
+      };
+    }
+    const message = paidMessage(order, await getOrderProducts(db, order.id));
+    return async () => {
+      const sent = await sender.send(chatId, message);
+      return (now) => rememberOrderCopy(db, order, chatId, sent, now);
+    };
   }
   if (order.status !== ABOUT[kind]) return null;
-  if (kind === "admin_new_order") {
-    return adminMessage(order, telegram, { toGroup });
-  }
   // By now the customer has sent another receipt.
   if (
     kind === "receipt_rejected" &&
@@ -303,8 +378,19 @@ async function compose(
   ) {
     return null;
   }
-  return customerMessage(order, telegram);
+  const message =
+    kind === "admin_new_order"
+      ? adminMessage(order, telegram)
+      : customerMessage(order, telegram);
+  return async () => {
+    await sender.send(chatId, message);
+    return null;
+  };
 }
+
+/** Paid, and neither cancelled nor with the customer already. */
+const isToSend = ({ status, payment }: MessageOrder) =>
+  payment === "paid" && status !== "cancelled" && status !== "delivered";
 
 /** The receipt itself with everything needed to check it, or its result. */
 export async function receiptMessage(
@@ -312,11 +398,9 @@ export async function receiptMessage(
   telegram: Telegram,
   order: MessageOrder,
   receipt: MessageReceipt,
-  toGroup: boolean,
 ): Promise<Message> {
   const sent = await alsoSentFor(db, [receipt.id]);
   return adminMessage(order, telegram, {
-    toGroup,
     receipt,
     alsoSentFor: sent.get(receipt.id) ?? [],
   });
@@ -364,15 +448,18 @@ export async function rememberCopy(
     });
 }
 
+/** Copies in the admin group of old are left as they are. */
+const inPrivate = (chatId: AnyPgColumn) => gt(chatId, 0);
+
 /** Takes the buttons off every copy of the receipts that are decided on. */
 async function closeCopies(
   db: Db,
   sender: Sender,
   clock: () => Date,
-): Promise<Round> {
+): Promise<Round | null> {
   for (;;) {
     const copy = await claimCopy(db, clock());
-    if (!copy) return {};
+    if (!copy) return null;
     const end = endOfRound(await closeCopy(db, sender, copy, clock()), clock());
     if (end) return end;
   }
@@ -390,6 +477,7 @@ async function claimCopy(db: Db, now: Date): Promise<Copy | undefined> {
       and(
         isNull(copies.finishedAt),
         ne(receipts.state, "waiting"),
+        inPrivate(copies.chatId),
         lte(copies.nextAttemptAt, now),
       ),
     )
@@ -411,17 +499,16 @@ async function closeCopy(db: Db, sender: Sender, copy: Copy, now: Date) {
   const { chatId, messageId, isCaption } = copy;
   const receipt = await getMessageReceipt(db, copy.receiptId);
   const order = receipt && (await getMessageOrder(db, receipt.orderId));
-  const toGroup = chatId < 0 || chatId === sender.telegram.adminChatId;
   // Somebody who is no admin any more learns nothing new.
   const message =
-    order && (toGroup || (await isAdminChat(db, chatId)))
-      ? await receiptMessage(db, sender.telegram, order, receipt, toGroup)
+    order && (await isAdminChat(db, chatId))
+      ? await receiptMessage(db, sender.telegram, order, receipt)
       : null;
 
   let failed: FailedCall | null = null;
   try {
     const sent = { messageId, isCaption };
-    await sender.edit(chatId, sent, message?.html ?? null);
+    await sender.edit(chatId, sent, message);
   } catch (error) {
     failed = readFailure(error);
     logTelegramError("receipt copy", error);
@@ -442,6 +529,147 @@ async function closeCopy(db: Db, sender: Sender, copy: Copy, now: Date) {
         eq(telegramReceiptCopies.chatId, chatId),
         eq(telegramReceiptCopies.messageId, messageId),
         eq(telegramReceiptCopies.attempts, copy.attempts),
+      ),
+    );
+  return failed;
+}
+
+/* Messages with the button for the next step of a paid order */
+
+/**
+ * Call it for every such message, with the order as the message shows it, or
+ * with only its id when that is not known: the next round then writes it anew.
+ */
+export async function rememberOrderCopy(
+  db: Db,
+  order: { id: number } & Partial<
+    Pick<MessageOrder, "status" | "locationVersion">
+  >,
+  chatId: number,
+  { messageId, isCaption }: SentMessage,
+  now = new Date(),
+): Promise<void> {
+  const open = {
+    shownStatus: order.status ?? null,
+    shownLocation: order.locationVersion ?? null,
+    attempts: 0,
+    nextAttemptAt: now,
+    finishedAt: null,
+  };
+  await db
+    .insert(telegramOrderCopies)
+    .values({ orderId: order.id, chatId, messageId, isCaption, ...open })
+    .onConflictDoUpdate({
+      target: [telegramOrderCopies.chatId, telegramOrderCopies.messageId],
+      set: open,
+    });
+}
+
+/** The message about a paid order in this chat, for the pin to answer to. */
+async function findOrderCopy(db: Db, orderId: number, chatId: number) {
+  const [copy] = await db
+    .select({ messageId: telegramOrderCopies.messageId })
+    .from(telegramOrderCopies)
+    .where(
+      and(
+        eq(telegramOrderCopies.orderId, orderId),
+        eq(telegramOrderCopies.chatId, chatId),
+      ),
+    )
+    .orderBy(desc(telegramOrderCopies.messageId))
+    .limit(1);
+  return copy?.messageId ?? null;
+}
+
+/** Brings every copy in step with its order. */
+async function updateOrderCopies(
+  db: Db,
+  sender: Sender,
+  clock: () => Date,
+): Promise<Round | null> {
+  for (;;) {
+    const copy = await claimOrderCopy(db, clock());
+    if (!copy) return null;
+    const failed = await updateOrderCopy(db, sender, copy, clock());
+    const end = endOfRound(failed, clock());
+    if (end) return end;
+  }
+}
+
+type OrderCopy = typeof telegramOrderCopies.$inferSelect;
+
+async function claimOrderCopy(
+  db: Db,
+  now: Date,
+): Promise<OrderCopy | undefined> {
+  const copies = telegramOrderCopies;
+  const due = db
+    .select({ chatId: copies.chatId, messageId: copies.messageId })
+    .from(copies)
+    .innerJoin(orders, eq(orders.id, copies.orderId))
+    .where(
+      and(
+        isNull(copies.finishedAt),
+        sql`(${copies.shownStatus}, ${copies.shownLocation})
+          is distinct from (${orders.status}, ${orders.locationVersion})`,
+        lte(copies.nextAttemptAt, now),
+      ),
+    )
+    .orderBy(asc(copies.nextAttemptAt))
+    .limit(1)
+    .for("update", { of: copies, skipLocked: true });
+  const [copy] = await db
+    .update(copies)
+    .set({
+      attempts: sql`${copies.attempts} + 1`,
+      nextAttemptAt: new Date(now.getTime() + LEASE),
+    })
+    .where(sql`(${copies.chatId}, ${copies.messageId}) = (${due})`)
+    .returning();
+  return copy;
+}
+
+async function updateOrderCopy(
+  db: Db,
+  sender: Sender,
+  { orderId, chatId, messageId, isCaption, attempts }: OrderCopy,
+  now: Date,
+) {
+  const order = await getMessageOrder(db, orderId);
+  // Somebody who is no admin any more learns nothing new.
+  const message =
+    order && (await isAdminChat(db, chatId)) ? paidMessage(order) : null;
+
+  let failed: FailedCall | null = null;
+  try {
+    await sender.edit(chatId, { messageId, isCaption }, message);
+  } catch (error) {
+    failed = readFailure(error);
+    logTelegramError("order copy", error);
+  }
+  const again =
+    failed && !isFinal(failed) && attempts < MAX_EDIT_ATTEMPTS
+      ? pauseAfter(attempts, failed)
+      : null;
+  const isLast = failed !== null || !message || message.buttons.length === 0;
+  await db
+    .update(telegramOrderCopies)
+    .set(
+      again !== null
+        ? { nextAttemptAt: new Date(now.getTime() + again) }
+        : {
+            shownStatus: order?.status,
+            shownLocation: order?.locationVersion,
+            attempts: 0,
+            nextAttemptAt: now,
+            finishedAt: isLast ? now : null,
+          },
+    )
+    .where(
+      and(
+        eq(telegramOrderCopies.chatId, chatId),
+        eq(telegramOrderCopies.messageId, messageId),
+        eq(telegramOrderCopies.attempts, attempts),
       ),
     );
   return failed;
@@ -496,6 +724,8 @@ export async function countFailures(
     .where(
       and(
         eq(telegramMessages.status, "failed"),
+        // Nobody can do anything about the group of old.
+        or(not(toAdmins), isNotNull(telegramMessages.adminId)),
         gte(telegramMessages.finishedAt, since),
       ),
     )

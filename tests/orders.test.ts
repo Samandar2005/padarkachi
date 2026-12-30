@@ -8,6 +8,7 @@ import {
   createOrder,
   getPublicOrder,
 } from "@/server/orders";
+import { getAdminOrder } from "@/server/admin-orders";
 import { normalizePhone } from "@/server/input";
 import {
   addAdmin,
@@ -425,6 +426,76 @@ describe("delivery time", () => {
     }));
 });
 
+describe("the location of an order", () => {
+  const HOME = { lat: 41.311081, lng: 69.240562 };
+
+  it("is optional, and only the admin sees it", () =>
+    withRollback(async (db) => {
+      const { id: variantId } = await addVariant(db);
+      const withPin = await placeOrder(
+        db,
+        orderInput(variantId, { location: HOME }),
+      );
+      expect((await getAdminOrder(db, withPin.id))?.location).toEqual(HOME);
+      const shown = await getPublicOrder(db, withPin.publicToken);
+      expect(JSON.stringify([withPin, shown])).not.toMatch(
+        /41\.3|69\.2|locat|"lat|lng/i,
+      );
+      for (const overrides of [{}, { location: null }]) {
+        const order = await placeOrder(db, orderInput(variantId, overrides));
+        expect((await getAdminOrder(db, order.id))?.location).toBeNull();
+      }
+    }));
+
+  it("has to be a place on earth", () =>
+    withRollback(async (db) => {
+      const { id: variantId } = await addVariant(db, { stock: 20 });
+      for (const location of [
+        { lat: 90.1, lng: 0 },
+        { lat: -90.1, lng: 0 },
+        { lat: 0, lng: 180.1 },
+        { lat: 0, lng: -180.1 },
+        { lat: 41 },
+        { lat: "41", lng: "69" },
+        { lat: NaN, lng: 0 },
+        "41,69",
+      ]) {
+        expect(await create(db, orderInput(variantId, { location }))).toEqual(
+          failure({ code: "invalid_input", fields: ["location"] }),
+        );
+      }
+      for (const location of [
+        { lat: 90, lng: -180 },
+        { lat: 0, lng: 0 },
+      ]) {
+        const { id } = await placeOrder(db, orderInput(variantId, { location }));
+        expect((await getAdminOrder(db, id))?.location).toEqual(location);
+      }
+    }));
+
+  it("is part of what a repeat has to repeat", () =>
+    withRollback(async (db) => {
+      const { id: variantId } = await addVariant(db);
+      const input = orderInput(variantId, { location: HOME });
+      const { publicToken } = await placeOrder(db, input);
+      expect(await create(db, input)).toMatchObject({
+        ok: true,
+        value: { publicToken, repeated: true },
+      });
+      for (const location of [null, undefined, { ...HOME, lat: 41.4 }]) {
+        expect(await create(db, { ...input, location })).toEqual(
+          failure({ code: "idempotency_key_reused" }),
+        );
+      }
+      const without = orderInput(variantId);
+      await placeOrder(db, without);
+      expect(await create(db, { ...without, location: null })).toMatchObject({
+        ok: true,
+        value: { repeated: true },
+      });
+    }));
+});
+
 describe("getPublicOrder", () => {
   it("shows exactly the public fields", () =>
     withRollback(async (db) => {
@@ -435,7 +506,10 @@ describe("getPublicOrder", () => {
         .set({ address: "Toshkent", phone: "+998710000000" });
       const order = await placeOrder(
         db,
-        orderInput(variant.id, { note: "Izoh" }),
+        orderInput(variant.id, {
+          note: "Izoh",
+          location: { lat: 41.311081, lng: 69.240562 },
+        }),
       );
       await changeOrderStatus(db, {
         orderId: order.id,

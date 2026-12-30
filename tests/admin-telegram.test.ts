@@ -40,7 +40,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/server/telegram-pictures", () => ({ readPicture: async () => null }));
 
-const shop = await openShop({ group: false });
+const shop = await openShop();
 const { api, control, say, lastTo, sentTo } = shop;
 const text = messages.telegram.bot;
 

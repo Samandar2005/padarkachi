@@ -18,7 +18,7 @@ import { receiptsByOrder } from "./receipts";
 import { fail, ok, type Result } from "./result";
 import { pageNumber } from "./search";
 import { getTelegram, type Telegram } from "./telegram-config";
-import { queueMessages } from "./telegram-outbox";
+import { queueLocation, queueMessages } from "./telegram-outbox";
 
 export { getPaymentCard, type PaymentCard } from "./payment-card";
 
@@ -222,6 +222,7 @@ export async function decidePayment(
         id: orders.id,
         status: orders.status,
         customerId: orders.customerId,
+        locationVersion: orders.locationVersion,
       })
       .from(orders)
       .where(eq(orders.id, orderId))
@@ -293,6 +294,13 @@ export async function decidePayment(
     if (order.status === "new") {
       await moveOrder(tx, order, "confirmed", { adminId }, now, telegram);
     }
+    await queueMessages(
+      tx,
+      telegram,
+      { orderId, customerId: order.customerId, admins: "admin_paid" },
+      now,
+    );
+    await queueLocation(tx, telegram, order, now);
     return ok({ payment: "paid" });
   });
 }

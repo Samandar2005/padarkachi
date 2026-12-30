@@ -43,6 +43,7 @@ const content: OrderContent = {
     { variantId: 2, quantity: 3 },
   ],
   total: 500_000,
+  location: null,
 };
 
 describe("reading the form", () => {
@@ -135,6 +136,7 @@ describe("the submit key", () => {
     { cardText: "" },
     { note: "Lenta qizil bo‘lsin" },
     { total: 500_001 },
+    { location: { lat: 41.311081, lng: 69.240562 } },
     { items: [{ variantId: 7, quantity: 1 }] },
   ])("changes with %j", (change) => {
     expect(
@@ -146,6 +148,13 @@ describe("the submit key", () => {
     const sent = { ...first, uncertain: true };
     const restored = parseAttempt(JSON.stringify(sent));
     expect(restored).toEqual(sent);
+    expect(attemptFor(content, restored, () => "key-2").key).toBe("key-1");
+  });
+
+  it("reads an attempt saved without a location as one with none", () => {
+    const old: Partial<OrderContent> = { ...content };
+    delete old.location;
+    const restored = parseAttempt(JSON.stringify({ ...first, content: old }));
     expect(attemptFor(content, restored, () => "key-2").key).toBe("key-1");
   });
 
@@ -163,6 +172,7 @@ describe("the submit key", () => {
       deliveryAddress: "",
       pickupAt: "",
       note: "",
+      location: null,
     };
     expect(parseDraft("nonsense")).toEqual(empty);
     expect(parseDraft('{"name":"Ali","phone":5}')).toEqual({

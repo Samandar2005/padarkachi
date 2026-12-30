@@ -19,6 +19,7 @@ import { cartItems, priceItems, withDelivery, type LineProblem } from "./cart";
 import {
   fewLines,
   invalidInput,
+  optionalLocation,
   optionalText,
   phone,
   singleLine,
@@ -41,6 +42,7 @@ const orderInput = z.object({
   name: singleLine(2, 60),
   phone,
   deliveryAddress: fewLines(5, 300),
+  location: optionalLocation,
   pickupAt: z.iso
     .datetime({ offset: true })
     .transform((value) => new Date(value)),
@@ -101,6 +103,7 @@ export async function createOrder(
   if (!parsed.success) return fail(invalidInput(parsed.error));
   const { idempotencyKey, items, total: shownTotal, ...details } = parsed.data;
 
+  const { location } = details;
   const requestHash = createHash("sha256")
     .update(
       JSON.stringify([
@@ -114,6 +117,9 @@ export async function createOrder(
         details.cardText,
         shownTotal,
         items.map(({ variantId, quantity }) => [variantId, quantity]),
+        // Only when there is one: a page from before locations may send its
+        // order again, and that has to stay the same order.
+        ...(location ? [[location.lat, location.lng]] : []),
       ]),
     )
     .digest("hex");
@@ -193,6 +199,9 @@ export async function createOrder(
         customerName: details.name,
         phone: details.phone,
         deliveryAddress: details.deliveryAddress,
+        deliveryLat: location?.lat,
+        deliveryLng: location?.lng,
+        locationVersion: location ? 1 : 0,
         deliveryPrice: shop.deliveryPrice,
         pickupAt: details.pickupAt,
         note: details.note,
@@ -267,8 +276,8 @@ export type PublicOrder = {
 };
 
 /**
- * What anyone holding the order link may see. Customer details, the address,
- * internal ids and the admin's cancel reason stay out. Null for an unknown or
+ * What anyone holding the order link may see. Customer details, the address, the
+ * location, internal ids and the admin's cancel reason stay out. Null for an unknown or
  * broken token. `orderCode` is for `payLink`, the API leaves it out.
  */
 export async function getPublicOrder(

@@ -68,6 +68,12 @@ export const fewLines = (min: number, max: number) =>
     )
     .pipe(z.string().min(min).max(max));
 
+/** In degrees; missing means none. */
+export const optionalLocation = z
+  .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+  .nullish()
+  .transform((value) => value ?? null);
+
 /** Whole so'm. */
 export const MAX_PRICE = 1_000_000_000;
 

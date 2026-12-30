@@ -35,7 +35,6 @@ describe("parseEnv", () => {
         parseEnv({
           DATABASE_URL,
           TELEGRAM_BOT_TOKEN: value,
-          TELEGRAM_ADMIN_CHAT_ID: value,
           APP_URL: value,
           TELEGRAM_API_ROOT: value,
         }).TELEGRAM_BOT_TOKEN,
@@ -48,12 +47,10 @@ describe("parseEnv", () => {
       parseEnv({
         DATABASE_URL,
         TELEGRAM_BOT_TOKEN: ` ${TOKEN} `,
-        TELEGRAM_ADMIN_CHAT_ID: "-1001234567890",
         APP_URL: "https://shop.test/",
       }),
     ).toMatchObject({
       TELEGRAM_BOT_TOKEN: TOKEN,
-      TELEGRAM_ADMIN_CHAT_ID: -1001234567890,
       APP_URL: "https://shop.test",
     });
   });
@@ -61,8 +58,6 @@ describe("parseEnv", () => {
   it.each([
     ["TELEGRAM_BOT_TOKEN", "123456789:short"],
     ["TELEGRAM_BOT_TOKEN", `bot${TOKEN}`],
-    ["TELEGRAM_ADMIN_CHAT_ID", "@guruh_nomi"],
-    ["TELEGRAM_ADMIN_CHAT_ID", "007"],
     ["APP_URL", "shop.example"],
     ["APP_URL", "http://shop.example"],
     ["APP_URL", "https://shop.example/katalog"],
@@ -73,6 +68,14 @@ describe("parseEnv", () => {
     const parse = () => parseEnv({ DATABASE_URL, [name]: value });
     expect(parse).toThrow(name);
     expect(parse).not.toThrow(value);
+  });
+
+  it("ignores the group that is still in an old file, whatever it says", () => {
+    for (const value of ["-1001234567890", "@guruh_nomi"]) {
+      expect(
+        parseEnv({ DATABASE_URL, TELEGRAM_ADMIN_CHAT_ID: value }),
+      ).not.toHaveProperty("TELEGRAM_ADMIN_CHAT_ID");
+    }
   });
 
   it("allows http only next to the local stand-in for Telegram", () => {

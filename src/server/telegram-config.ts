@@ -3,8 +3,6 @@ import { getEnv } from "@/env";
 
 export type Telegram = {
   token: string;
-  /** The group for orders and receipts, if the owner has set one. */
-  adminChatId: number | null;
   /**
    * The public origin. Without it, as on a developer's computer, messages have
    * no buttons and the webhook of the real server is left alone.
@@ -20,7 +18,6 @@ export function getTelegram(): Telegram | null {
   if (!env.TELEGRAM_BOT_TOKEN) return null;
   return {
     token: env.TELEGRAM_BOT_TOKEN,
-    adminChatId: env.TELEGRAM_ADMIN_CHAT_ID ?? null,
     appUrl: env.APP_URL ?? null,
     apiRoot: env.TELEGRAM_API_ROOT,
   };

@@ -9,7 +9,7 @@ import { formatPhone, formatWhen, idParam } from "@/components/admin/format";
 import { OrderActions } from "@/components/admin/order-actions";
 import { OrderPayment } from "@/components/admin/receipts";
 import { Wait } from "@/components/admin/wait";
-import { deliveryLabel } from "@/components/order/order-logic";
+import { deliveryLabel, mapUrl } from "@/components/order/order-logic";
 import { CopyButton } from "@/components/shop/copy-button";
 import { getDb } from "@/db/client";
 import { formatPrice } from "@/lib/format";
@@ -95,6 +95,25 @@ async function Order({ params }: { params: Params }) {
                 >
                   {text.copyAddress}
                 </CopyButton>
+                {order.location && (
+                  <>
+                    <a
+                      className="btn btn-line btn-small"
+                      href={mapUrl(order.location)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {text.openMap}
+                    </a>
+                    <CopyButton
+                      value={`${order.location.lat}, ${order.location.lng}`}
+                      copied={text.locationCopied}
+                      failed={text.locationNotCopied}
+                    >
+                      {text.copyLocation}
+                    </CopyButton>
+                  </>
+                )}
               </dd>
             </div>
             <div>

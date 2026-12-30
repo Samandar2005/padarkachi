@@ -23,10 +23,6 @@ export async function TelegramStatusBlock() {
             ))}
           </div>
           <div>
-            <dt className="muted">{text.group}</dt>
-            <dd>{groupLine(status.group)}</dd>
-          </div>
-          <div>
             <dt className="muted">{text.failed}</dt>
             {status.failures.length === 0 && <dd>{text.noFailures}</dd>}
             {status.failures.map((failure) => (
@@ -53,28 +49,13 @@ function botLines({ username, setupFailure, hasAppUrl }: TelegramStatus) {
   return lines;
 }
 
-function groupLine(group: TelegramStatus["group"]): string {
-  switch (group.state) {
-    case "off":
-      return text.groupOff;
-    case "on":
-      return text.groupOn;
-    case "missing":
-      return text.groupMissing;
-    case "moved":
-      return text.groupMoved(group.id);
-    case "unknown":
-      return text.groupUnknown;
-  }
-}
-
 function failureLine({
   toAdmins,
   error,
   count,
 }: TelegramStatus["failures"][number]): string {
-  const { customerBlocked, groupBlocked, ...reasons } = text.reasons;
-  const blocked = toAdmins ? groupBlocked : customerBlocked;
+  const { customerBlocked, adminBlocked, ...reasons } = text.reasons;
+  const blocked = toAdmins ? adminBlocked : customerBlocked;
   return text.failure(
     toAdmins ? text.toAdmins : text.toCustomers,
     count,

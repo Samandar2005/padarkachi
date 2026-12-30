@@ -69,7 +69,7 @@ Tekshiruv: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Bir
 
 - 3000-port band bo'lsa, oldingi chatdan qolgan dev server ishlab turgan bo'lishi mumkin.
 - Testlar `padarka_test` bazasini har safar noldan quradi, shuning uchun bir vaqtda bitta `npm test` ishlaydi.
-- Oxirgi natija: 541 ta testning hammasi o'tgan, typecheck, lint va build toza.
+- Oxirgi natija: 585 ta testning hammasi o'tgan, typecheck, lint va build toza.
 
 ## 6. Nima qurilgan
 
@@ -189,12 +189,12 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 ### Telegram (6-bosqich, tayyor)
 
 - Bot (grammY) shu loyihaning ichida: `POST /api/telegram/webhook`. Alohida jarayon yo'q. Server ishga tushganda webhook, menyu tugmasi va buyruqlarni o'zi sozlaydi. Tokensiz hamma Telegram qismi o'chiq turadi va yashirinadi.
-- `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID`, `APP_URL`. Ishlab chiquvchi kompyuterida `APP_URL` yozilmaydi, aks holda webhook serverdan tortib olinadi.
+- `.env`: `TELEGRAM_BOT_TOKEN`, `APP_URL`. Telegram guruhlari ishlatilmaydi (egasining qarori): hammasi adminlarning shaxsiy chatida. Ishlab chiquvchi kompyuterida `APP_URL` yozilmaydi, aks holda webhook serverdan tortib olinadi.
 - Kod: `src/server/telegram*.ts`, `src/components/telegram`, matnlar `src/messages/uz/telegram.ts`.
 - Xabarlar navbati `telegram_messages` jadvalida: buyurtma yoki holat bilan **bitta tranzaksiyada** yoziladi, keyin fonda yuboriladi. Bitta buyurtma va turga bitta xabar. Telegram ishlamasa ham buyurtma to'xtamaydi.
 - Mini App shu saytning o'zi. Mijoz `X-Telegram-Init-Data` orqali taniladi, imzosi serverda tekshiriladi (24 soat). Yaroqsiz bo'lsa, rad etiladi va hech qachon mehmon buyurtmasiga aylantirilmaydi: aks holda bitta buyurtma ikkita bo'lib qoladi.
 - Saytdan berilgan buyurtma `t.me/<bot>?start=<token>` orqali ulanadi. Boshqaga ulangan buyurtma qayta ulanmaydi.
-- Bekor qilish sababi mijozga yuborilmaydi. Buyurtma ma'lumoti faqat o'z mijoziga va adminlar guruhiga boradi.
+- Bekor qilish sababi mijozga yuborilmaydi. Buyurtma ma'lumoti faqat o'z mijoziga va ulangan adminlarga boradi.
 - Sinov: `npx tsx scripts/fake-telegram.ts` soxta Telegram ochadi, tartibi fayl boshida.
 
 ### Karta to'lovi, chek va kuryer (tayyor)
@@ -207,7 +207,10 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 - Chek fayli bizda saqlanmaydi, faqat Telegram raqami. Panel uni `/api/admin/receipts/[id]/file` orqali ko'rsatadi, faqat adminga.
 - Karta raqami va egasi admin panel sozlamalarida (`store_settings.card_number`, `card_holder`): egasi istagan payt o'zi almashtiradi, sayt va bot darhol yangisini ko'rsatadi. Yozilmasa, sahifa "do'kon qo'ng'iroq qiladi" deydi.
 - Yetkazish narxi admin panel sozlamalarida: bo'sh = telefonda kelishiladi, 0 = bepul, son = jamiga qo'shiladi.
-- **Admin Telegram'da:** panelda Sozlamalar → "Mening Telegramim" orqali bir martalik havola bilan ulanadi. Cheklar shaxsiy chatiga ✅/❌ tugmalari bilan keladi, `/tolovlar` navbatni ko'rsatadi, menyu tugmasi boshqaruvni ochadi (`/admin/telegram`). Guruh shart emas.
+- **Admin Telegram'da:** panelda Sozlamalar → "Mening Telegramim" orqali bir martalik havola bilan ulanadi. Cheklar shaxsiy chatiga ✅/❌ tugmalari bilan keladi, `/tolovlar` navbatni ko'rsatadi, menyu tugmasi boshqaruvni ochadi (`/admin/telegram`).
+- **Do'konlarga uzatish:** to'lov tasdiqlangach, adminga bitta tayyor xabar keladi: buyumlar rasmi (kollaj), soni, vaqt, manzil, xarita, mijoz telefoni, tabrik. Narx va panel havolasi yo'q, chunki u begona do'konlarga uzatiladi. Ortidan lokatsiya nuqtasi. Tagidagi tugmalar: Kuryerga berildi → Yetkazildi.
+- **Lokatsiya:** saytda ixtiyoriy tugma yoki botga yuborilgan nuqta (`orders.delivery_lat/lng`). Ochiq buyurtma sahifasi va APIda hech qachon ko'rsatilmaydi.
+- Toifalar: gullar, atirlar, kosmetika, shokoladlar, kichik sovg'alar, texnika. Brendli texnika (masalan, Dyson) faqat asl bo'lsa shu nom bilan sotiladi.
 - Bot bannerlari: `public/bot`, manbasi `design/bot/banner.html`, yig'ish: `node design/bot/yigish.mjs`.
 
 ## 10. Keyingi bosqichlar uchun eslatmalar
@@ -225,7 +228,7 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 - Bitta buyurtmada bitta tabriknoma: ikki to'plam yig'ilsa, tabriklar bitta matnga qo'shiladi.
 - iPhone HEIC surati qabul qilinmaydi (telefon odatda o'zi JPG qilib beradi). Admin panel haqiqiy telefon suratlari bilan sinalmagan.
 - Admin formasi saqlanmagan o'zgarishda ogohlantiradi, faqat brauzerning "Orqaga" tugmasida emas.
-- Bot va Mini App haqiqiy Telegram'da (Web versiyasi, @padarkaUzbot) sinalgan: buyurtma, to'rt xil xabar, saytdagi buyurtmani ulash. Telefondagi ilovada hali sinalmagan. Buyurtmalar guruhi egasining xohishi bilan hozircha ulanmagan.
+- Bot va Mini App haqiqiy Telegram'da (Web versiyasi, @padarkaUzbot) sinalgan: buyurtma, to'rt xil xabar, saytdagi buyurtmani ulash. Telefondagi ilovada hali sinalmagan.
 - Haqiqiy telefonda sinalmagan. Dev saytni telefondan kompyuterning IP manzili orqali ochsa, buyurtma ketmaydi: brauzer `crypto.randomUUID` ni faqat HTTPS yoki localhost'da beradi.
 - Mavjud bo'lmagan mahsulot yoki buyurtma manzili "topilmadi" sahifasini ko'rsatadi, lekin HTTP kodi 200 (noindex bilan).
 
@@ -277,5 +280,5 @@ Azure, resurs guruhi `padarka-demo`, Ubuntu 24.04, North Central US. Azure kredi
 
 - Kod `/opt/padarka` da, xizmat `padarka` (systemd), oldida Caddy (HTTPS), baza PostgreSQL 16, suratlar `/opt/padarka/uploads`.
 - Kirish: `ssh -i ~/.ssh/padarka_demo azureuser@padarka-demo.northcentralus.cloudapp.azure.com`. SSH faqat ruxsat berilgan IP dan ochiq (NSG qoidasi `ssh`).
-- Telegram: `sudo bash /opt/padarka/scripts/server-telegram.sh` token va guruh raqamini so'raydi, `.env` ga yozadi va saytni qayta ishga tushiradi.
+- Telegram: `sudo bash /opt/padarka/scripts/server-telegram.sh` tokenni so'raydi, `.env` ga yozadi va saytni qayta ishga tushiradi.
 - Yangilash: `git archive` bilan arxiv, serverda eski `src` o'rniga ochiladi, so'ng `npm ci`, `db:migrate`, `build` va xizmatni qayta ishga tushirish. `.env` va `uploads` ga tegilmaydi.

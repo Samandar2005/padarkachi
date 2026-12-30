@@ -8,6 +8,13 @@ import { connectAdmin, findConnectedAdmin } from "./admin-telegram";
 import type { Admin } from "./auth";
 import { parseId } from "./input";
 import {
+  listOrdersToDeliver,
+  setOrderLocation,
+  startAskingLocation,
+  stopAskingLocation,
+} from "./order-location";
+import { changeOrderStatus } from "./orders";
+import {
   decidePayment,
   listPayableOrders,
   listWaitingReceipts,
@@ -19,9 +26,19 @@ import { getShopInfo } from "./shop";
 import { clientOptions } from "./telegram-api";
 import type { Telegram } from "./telegram-config";
 import { linkOrder } from "./telegram-customers";
-import { receiptMessage, rememberCopy, retryBlocked } from "./telegram-outbox";
+import {
+  receiptMessage,
+  rememberCopy,
+  rememberOrderCopy,
+  retryBlocked,
+} from "./telegram-outbox";
 import { readReceiptFile } from "./telegram-receipt";
-import { keyboard, sendMessage, textOptions } from "./telegram-send";
+import {
+  keyboard,
+  sendMessage,
+  textOptions,
+  type SentMessage,
+} from "./telegram-send";
 import { panelUrl, showMenu } from "./telegram-setup";
 import {
   clip,
@@ -47,6 +64,8 @@ type Pressed = CallbackQueryContext<Context>;
 const HOUR = 60 * 60 * 1000;
 const MAX_RECEIPTS_PER_HOUR = 10;
 const received = new WindowCounter(HOUR);
+const MAX_LOCATIONS_PER_HOUR = 10;
+const located = new WindowCounter(HOUR);
 /** An album comes as one message per picture. */
 const albums = new WindowCounter(HOUR);
 
@@ -54,6 +73,17 @@ const albums = new WindowCounter(HOUR);
 const MAX_SHOWN = 5;
 /** Telegram's limit for the answer to a button. */
 const MAX_ANSWER = 200;
+
+/** Gone after one press on some phones, hidden on others: so take it away. */
+const locationKeyboard = {
+  keyboard: [[{ text: text.location.button, request_location: true }]],
+  resize_keyboard: true,
+  one_time_keyboard: true,
+};
+const withoutKeyboard = {
+  ...textOptions(),
+  reply_markup: { remove_keyboard: true as const },
+};
 
 /** What a link from the admin panel starts the bot with. */
 export const ADMIN_PAYLOAD = "admin_";
@@ -85,22 +115,23 @@ export function createBot(
       ]
     : [];
 
-  // The owner needs the id for `.env`.
-  bot.chatType(["group", "supergroup"]).command("id", (ctx) =>
-    ctx.reply(`${text.chatId} <code>${ctx.chat.id}</code>`, {
-      parse_mode: "HTML",
-    }),
-  );
+  // Everything is between the bot and one person. In a group it does nothing;
+  // an old button there is answered, or it would go on turning.
+  bot.on("callback_query", async (ctx, next) => {
+    if (ctx.chat?.type === "private") await next();
+    else await ctx.answerCallbackQuery();
+  });
 
-  /* Reasons that an admin writes, in a private chat or in the group */
+  const chat = bot.chatType("private");
 
-  bot.on("message:text", async (ctx, next) => {
+  /* Reasons that an admin writes */
+
+  chat.on("message:text", async (ctx, next) => {
     const question = ctx.message.reply_to_message;
     if (question?.from?.id !== ctx.me.id) return next();
     const receiptId = await findQuestion(db, ctx.chat.id, question.message_id);
     if (receiptId === null) return next();
     const admin = await findConnectedAdmin(db, ctx.from.id);
-    // Somebody else in the group: it was not them who was asked.
     if (!admin) return;
 
     const receipt = await getMessageReceipt(db, receiptId);
@@ -126,9 +157,20 @@ export function createBot(
     wakeSender();
   });
 
-  /* Private chats. Nothing more is ever said in a group. */
+  /* The button for the location goes away when they write something else */
 
-  const chat = bot.chatType("private");
+  chat.on("message", async (ctx, next) => {
+    const { message } = ctx;
+    const isOther = !(
+      message.location ||
+      message.photo ||
+      message.document ||
+      message.write_access_allowed
+    );
+    if (!isOther || !(await stopAskingLocation(db, ctx.from.id))) return next();
+    await ctx.reply(text.location.skipped, withoutKeyboard);
+    if (message.text?.startsWith("/")) await next();
+  });
 
   chat.command("start", async (ctx) => {
     const payload = ctx.match;
@@ -187,7 +229,7 @@ export function createBot(
       if (!order || receipt.state !== "waiting") continue;
       const sent = await send(
         ctx,
-        await receiptMessage(db, telegram, order, receipt, false),
+        await receiptMessage(db, telegram, order, receipt),
       );
       await rememberCopy(db, id, ctx.chat.id, sent);
     }
@@ -225,28 +267,74 @@ export function createBot(
     if (choices.length > 1) {
       // The question is a reply to the file, which is how the button finds it.
       await ctx.reply(text.receipt.whichOrder, {
-        ...textOptions(
-          choices.map(({ id, orderNumber, total }) => [
-            {
-              text: text.receipt.choice(
-                text.order(orderNumber),
-                formatPrice(total),
-              ),
-              data: `for:${id}`,
-            },
-          ]),
-        ),
+        ...textOptions(orderChoices(choices, "for")),
         reply_parameters: { message_id: message.message_id },
       });
       return;
     }
     const taken = only && (await take(only.id, from.id, file));
-    const html = taken || text.receipt.noOrder(await shopPhone());
-    await ctx.reply(
-      taken && album ? `${html}\n\n${text.receipt.album}` : html,
-      textOptions(),
-    );
+    if (!taken) {
+      const html = text.receipt.noOrder(await shopPhone());
+      await ctx.reply(html, textOptions());
+      return;
+    }
+    const asks = await startAskingLocation(db, {
+      orderId: only.id,
+      telegramId: from.id,
+    });
+    const html = [
+      taken,
+      ...(album ? [text.receipt.album] : []),
+      ...(asks ? [text.location.ask] : []),
+    ].join("\n\n");
+    await ctx.reply(html, {
+      ...textOptions(),
+      ...(asks && { reply_markup: locationKeyboard }),
+    });
   });
+
+  chat.on("message:location", async (ctx) => {
+    const { message, from } = ctx;
+    const count = located.add(String(from.id), Date.now());
+    if (count > MAX_LOCATIONS_PER_HOUR) {
+      if (count === MAX_LOCATIONS_PER_HOUR + 1) {
+        await ctx.reply(text.location.tooMany);
+      }
+      return;
+    }
+    const choices = await listOrdersToDeliver(db, from.id);
+    const [only] = choices;
+    if (choices.length > 1) {
+      // As with receipts, the button finds the location by the reply.
+      await ctx.reply(text.location.whichOrder, {
+        ...textOptions(orderChoices(choices, "at")),
+        reply_parameters: { message_id: message.message_id },
+      });
+      return;
+    }
+    const taken =
+      only && (await takeLocation(only.id, from.id, message.location));
+    await stopAskingLocation(db, from.id);
+    await ctx.reply(taken || text.location.noOrder, withoutKeyboard);
+  });
+
+  /** The answer to a location, or null when the order needs none. */
+  async function takeLocation(
+    orderId: number,
+    telegramId: number,
+    { latitude, longitude }: { latitude: number; longitude: number },
+  ): Promise<string | null> {
+    const location = { lat: latitude, lng: longitude };
+    const result = await setOrderLocation(
+      db,
+      { orderId, telegramId, location },
+      new Date(),
+      telegram,
+    );
+    if (!result.ok) return null;
+    wakeSender();
+    return text.location.taken(text.order(result.value.orderNumber));
+  }
 
   /** The answer to a receipt, or null when the order needs none. */
   async function take(
@@ -297,6 +385,35 @@ export function createBot(
     }
     await ctx.answerCallbackQuery();
     await ctx.editMessageText(taken, textOptions());
+    const telegramId = ctx.from.id;
+    if (await startAskingLocation(db, { orderId, telegramId })) {
+      await ctx.reply(text.location.ask, {
+        ...textOptions(),
+        reply_markup: locationKeyboard,
+      });
+    }
+  });
+
+  press(/^at:(\d+)$/, async (ctx, orderId) => {
+    const question = ctx.callbackQuery.message;
+    const location =
+      question && "reply_to_message" in question
+        ? question.reply_to_message?.location
+        : undefined;
+    if (!location) {
+      await refuse(ctx, text.location.lost);
+      return;
+    }
+    const taken = await takeLocation(orderId, ctx.from.id, location);
+    if (!taken) {
+      await refuse(ctx, text.location.notNeeded);
+      return;
+    }
+    await ctx.answerCallbackQuery();
+    await stopAskingLocation(db, ctx.from.id);
+    // Only a new message can take the button for the location away.
+    await ctx.editMessageReplyMarkup();
+    await ctx.reply(taken, withoutKeyboard);
   });
 
   press(/^again:(\d+)$/, async (ctx, orderId) => {
@@ -315,7 +432,7 @@ export function createBot(
     });
   });
 
-  /* Buttons of admins, in a private chat or in the group */
+  /* Buttons of admins */
 
   pressAsAdmin(/^ok:(\d+)$/, (ctx, admin, receiptId) =>
     decide(ctx, admin, receiptId, null),
@@ -326,16 +443,12 @@ export function createBot(
     else await refuse(ctx, text.admin.gone);
   });
   pressAsAdmin(/^no:(\d+)$/, (ctx, _admin, receiptId) =>
-    changeButtons(ctx, receiptId, () => reasonButtons(receiptId)),
+    changeButtons(ctx, receiptId, reasonButtons(receiptId)),
   );
   pressAsAdmin(/^back:(\d+)$/, (ctx, _admin, receiptId) =>
-    changeButtons(ctx, receiptId, (orderId) => [
+    changeButtons(ctx, receiptId, [
       ...decisionButtons(receiptId),
-      ...panelButtons({
-        appUrl,
-        orderId,
-        toGroup: ctx.chat?.type !== "private",
-      }),
+      ...panelButtons(appUrl),
     ]),
   );
   pressAsAdmin(/^other:(\d+)$/, async (ctx, admin, receiptId) => {
@@ -343,15 +456,12 @@ export function createBot(
     const order = receipt && (await getMessageOrder(db, receipt.orderId));
     if (!order || !ctx.chat) return;
     await ctx.answerCallbackQuery();
-    // In a group, only whoever is mentioned gets the field for the reply.
-    const who = `<a href="tg://user?id=${ctx.from.id}">${escapeHtml(admin.name)}</a>`;
     const question = await ctx.reply(
-      `✏️ ${who}, ${text.admin.askReason(text.order(order.orderNumber))}`,
+      `✏️ ${escapeHtml(admin.name)}, ${text.admin.askReason(text.order(order.orderNumber))}`,
       {
         parse_mode: "HTML",
         reply_markup: {
           force_reply: true,
-          selective: true,
           input_field_placeholder: text.admin.reasonPlaceholder,
         },
       },
@@ -362,7 +472,50 @@ export function createBot(
       receiptId,
     });
   });
+  pressAsAdmin(/^way:(\d+)$/, (ctx, admin, orderId) =>
+    moveOn(ctx, admin, orderId, "on_the_way"),
+  );
+  pressAsAdmin(/^done:(\d+)$/, (ctx, admin, orderId) =>
+    moveOn(ctx, admin, orderId, "delivered"),
+  );
   bot.on("callback_query", (ctx) => ctx.answerCallbackQuery());
+
+  /** The next step of a paid order, as the panel does it. */
+  async function moveOn(
+    ctx: Pressed,
+    admin: Admin,
+    orderId: number,
+    to: "on_the_way" | "delivered",
+  ) {
+    const { done, already } = text.admin.paid;
+    const result = await changeOrderStatus(
+      db,
+      { orderId, adminId: admin.id, to },
+      new Date(),
+      telegram,
+    );
+    if (!result.ok && result.error.code === "order_not_found") {
+      await refuse(ctx, text.admin.gone);
+      return;
+    }
+    // Also after a refusal: this copy still has a button that it should not.
+    const { message } = ctx.callbackQuery;
+    if (message && message.date !== 0) {
+      await rememberOrderCopy(
+        db,
+        { id: orderId },
+        message.chat.id,
+        sentMessage(message),
+      );
+    }
+    if (result.ok) await ctx.answerCallbackQuery(done[to]);
+    else {
+      const { error } = result;
+      const from = error.code === "invalid_transition" ? error.from : "new";
+      await refuse(ctx, already[from]);
+    }
+    wakeSender();
+  }
 
   /** Rejects with a reason, approves without one. */
   async function decide(
@@ -407,13 +560,13 @@ export function createBot(
   async function changeButtons(
     ctx: Pressed,
     receiptId: number,
-    buttons: (orderId: number) => Button[][],
+    buttons: Button[][],
   ) {
     const receipt = await stillWaiting(ctx, receiptId);
     if (!receipt) return;
     await ctx.answerCallbackQuery();
     await ctx.editMessageReplyMarkup({
-      reply_markup: keyboard(buttons(receipt.orderId)),
+      reply_markup: keyboard(buttons),
     });
     // Another admin may have decided just before the buttons were put back.
     const after = await getMessageReceipt(db, receiptId);
@@ -441,10 +594,7 @@ export function createBot(
     const { message } = ctx.callbackQuery;
     // Date 0 stands for a message that the bot cannot reach any more.
     if (!message || message.date === 0) return;
-    await rememberCopy(db, receiptId, message.chat.id, {
-      messageId: message.message_id,
-      isCaption: "photo" in message || "document" in message,
-    });
+    await rememberCopy(db, receiptId, message.chat.id, sentMessage(message));
   }
 
   /** Every press is answered, or the button would go on turning. */
@@ -478,6 +628,22 @@ export function createBot(
 
   return bot;
 }
+
+const orderChoices = (
+  orders: { id: number; orderNumber: number; total: number }[],
+  action: "for" | "at",
+): Button[][] =>
+  orders.map(({ id, orderNumber, total }) => [
+    {
+      text: text.receipt.choice(text.order(orderNumber), formatPrice(total)),
+      data: `${action}:${id}`,
+    },
+  ]);
+
+const sentMessage = (message: { message_id: number }): SentMessage => ({
+  messageId: message.message_id,
+  isCaption: "photo" in message || "document" in message,
+});
 
 const refuse = (ctx: Context, why: string) =>
   ctx.answerCallbackQuery({ text: why, show_alert: true });
