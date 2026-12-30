@@ -212,6 +212,7 @@ describe("hidden products", () => {
         ok: true,
         value: {
           lines: [{ ...items[0], problem: { code: "unavailable" } }],
+          deliveryPrice: null,
           total: 0,
         },
       });
@@ -350,6 +351,7 @@ describe("cart quote", () => {
               problem: { code: "insufficient_stock", available: 1 },
             },
           ],
+          deliveryPrice: null,
           total: 2_300,
         },
       });
@@ -361,6 +363,22 @@ describe("cart quote", () => {
       expect(
         await quoteCart(db, { items: [{ variantId: small?.id, quantity: 1 }] }),
       ).toMatchObject({ value: { total: 150 } });
+    }));
+
+  it("adds the price of the delivery", () =>
+    withRollback(async (db) => {
+      const { id: variantId } = await addVariant(db);
+      const input = { items: [{ variantId, quantity: 1 }] };
+      for (const [deliveryPrice, total] of [
+        [25_000, 125_000],
+        [0, 100_000],
+        [null, 100_000],
+      ] as const) {
+        await db.update(schema.storeSettings).set({ deliveryPrice });
+        expect(await quoteCart(db, input)).toMatchObject({
+          value: { deliveryPrice, total },
+        });
+      }
     }));
 
   it("refuses carts outside the limits", () =>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { messages } from "@/messages";
 import type { ApiError } from "./api";
+import { SignInAgain } from "./sign-in-again";
 
 const text = messages.admin;
 
@@ -17,11 +18,7 @@ export function ErrorNote({
       {error.status === 401 ? (
         <>
           <p>{text.signInAgain}</p>
-          <p>
-            <a className="link" href="/admin/kirish" target="_blank">
-              {text.signInLink}
-            </a>
-          </p>
+          <SignInAgain />
         </>
       ) : (
         <p>{error.message}</p>

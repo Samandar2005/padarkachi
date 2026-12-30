@@ -10,6 +10,7 @@ import styles from "./admin.module.css";
 import { callApi, type ApiError } from "./api";
 import { ErrorNote } from "./error-note";
 import { Field } from "./field";
+import { NumberInput } from "./number-input";
 import { useUnsaved } from "./unsaved";
 import { useServerForm } from "./use-server-form";
 
@@ -24,11 +25,14 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 export function SettingsForm(props: {
   phone: string | null;
   workingHours: WorkingHours | null;
+  deliveryPrice: number | null;
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const { value, dirty, change, saved } = useServerForm(() => ({
     phone: props.phone ?? "",
+    /** Digits; empty when the price is agreed by phone. */
+    deliveryPrice: props.deliveryPrice?.toString() ?? "",
     days: Object.fromEntries(
       DAYS.map((day) => {
         const hours = props.workingHours?.[day];
@@ -79,7 +83,11 @@ export function SettingsForm(props: {
   }
 
   const message = (path: string) =>
-    path === "phone" ? text.phoneWrong : text.dayWrong;
+    path === "phone"
+      ? text.phoneWrong
+      : path === "deliveryPrice"
+        ? text.deliveryWrong
+        : text.dayWrong;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,6 +105,8 @@ export function SettingsForm(props: {
 
     const input: SettingsInput = {
       phone: value.phone,
+      deliveryPrice:
+        value.deliveryPrice === "" ? null : Number(value.deliveryPrice),
       workingHours: Object.fromEntries(
         DAYS.map((day) => {
           const { off, open, close } = value.days[day];
@@ -140,6 +150,22 @@ export function SettingsForm(props: {
               const phone = event.target.value;
               change((current) => ({ ...current, phone }));
               setErrors((current) => ({ ...current, phone: "" }));
+            }}
+          />
+        )}
+      </Field>
+      <Field
+        label={text.delivery}
+        help={text.deliveryHelp}
+        error={errors.deliveryPrice}
+      >
+        {(control) => (
+          <NumberInput
+            {...control}
+            value={value.deliveryPrice}
+            onChange={(deliveryPrice) => {
+              change((current) => ({ ...current, deliveryPrice }));
+              setErrors((current) => ({ ...current, deliveryPrice: "" }));
             }}
           />
         )}

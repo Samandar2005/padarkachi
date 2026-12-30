@@ -7,6 +7,7 @@ export const GET = route(
     const { token } = await params;
     const order = await getPublicOrder(getDb(), token);
     if (!order) throw new HttpError(404, "order_not_found");
-    return json(order);
+    // Only the page needs the code, to make the link to the bot.
+    return json({ ...order, orderCode: undefined });
   },
 );

@@ -10,8 +10,8 @@ Holat: reja tasdiqlangan. 1–6-bosqichlar tayyor (2026-12-30), navbatdagisi ega
 | Mahsulotlar | Gullar, atirlar, kosmetika. Egasining so'ziga ko'ra hammasi original |
 | Katalog | Mahsulotlarni egasi admin paneldan kiritadi. Qurish paytida namunaviy ma'lumot ishlatiladi |
 | Buyurtma | Savat orqali |
-| To'lov | 1-versiyada do'konda, olib ketishda. Click/Payme keyin qo'shiladi |
-| Yetkazish | Faqat do'kondan olib ketish |
+| To'lov | Kartaga o'tkazma, chekni admin tasdiqlaydi. Click/Payme keyin qo'shiladi |
+| Yetkazish | Kuryer orqali, to'lov tasdiqlangach |
 | Telegram | Mini App do'kon va buyurtma xabarlari |
 | Boshqaruv | Web admin panel |
 | Til | Avval o'zbek (lotin), boshqa tillar oxirida |
@@ -96,7 +96,7 @@ Har bosqich oxirida natija ko'rsatiladi. Keyingisi egasining tasdig'idan keyin b
 
 1. **"Originaliga 1:1 sifat" iborasi.** Odatda nusxa mahsulotni bildiradi va "hammasi original" degan gapga zid. Saytda ishlatilmaydi, Instagram bio'dan ham olib tashlash tavsiya etiladi. Nusxa mahsulotlar katalogga kiritilmaydi.
 2. **Mijoz ma'lumotlari.** O'zbekiston qonunchiligida fuqarolarning shaxsiy ma'lumotlarini mamlakat ichidagi serverda saqlash talabi bor. Shu sababli O'zbekistondagi VPS tavsiya etiladi. Aniq talablar 8-bosqichdan oldin tekshiriladi.
-3. **Onlayn to'lovsiz buyurtma.** Mijoz kelmay qolishi mumkin. Shuning uchun buyurtma operator telefon qilib tasdiqlagandan keyin tayyorlanadi.
+3. **Soxta chek.** Chek rasmi pul kelganini isbotlamaydi: admin tasdiqlashdan oldin bank ilovasida tekshiradi.
 
 ## 8. Taxminlar (noto'g'ri bo'lsa ayting)
 

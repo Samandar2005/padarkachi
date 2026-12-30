@@ -14,6 +14,7 @@ const STATUS = {
   invalid_input: 400,
   invalid_cancel_reason: 400,
   order_not_found: 404,
+  payment_required: 409,
   invalid_transition: 409,
 } as const;
 

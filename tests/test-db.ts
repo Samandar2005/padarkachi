@@ -1,16 +1,16 @@
 import "../scripts/load-env";
 import { drizzle, type NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
-import { getTableName, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { PgTable, type PgDatabase } from "drizzle-orm/pg-core";
 import { Client, Pool } from "pg";
 import * as schema from "@/db/schema";
 
 const TEST_DATABASE = "padarka_test";
 
-// A developer's `.env` can hold a real bot. No test may reach it: Telegram is
-// off unless a test turns it on with a local stand-in.
+// A developer's `.env` can hold a real bot and a real card. No test may reach
+// them: Telegram is off unless a test turns it on with a local stand-in.
 for (const name of Object.keys(process.env)) {
-  if (name === "APP_URL" || name.startsWith("TELEGRAM_")) {
+  if (name === "APP_URL" || /^(?:TELEGRAM|PAYMENT)_/.test(name)) {
     delete process.env[name];
   }
 }
@@ -81,13 +81,19 @@ const emptiedTables = Object.values(schemaExports).filter(
 
 /** Back to the state right after the migrations. */
 async function resetTestDatabase(db: TestDb): Promise<void> {
-  const names = emptiedTables.map((table) => sql.identifier(getTableName(table)));
-  await db.execute(sql`truncate ${sql.join(names, sql`, `)}`);
+  // Much faster than TRUNCATE, which makes new files for every table and index.
+  await db.transaction(async (tx) => {
+    // Without the foreign keys, so that the order does not matter.
+    await tx.execute(sql`set local session_replication_role = 'replica'`);
+    for (const table of emptiedTables) await tx.delete(table);
+  });
   await db.update(storeSettings).set({
     address: null,
     phone: null,
     workingHours: null,
     timezone: "Asia/Tashkent",
+    deliveryPrice: null,
+    botPhoto: null,
   });
 }
 

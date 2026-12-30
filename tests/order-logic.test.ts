@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   attemptFor,
   dayLabel,
+  deliveryLabel,
+  followKey,
+  followPause,
   fullDay,
+  groupCard,
   NEXT_STEP,
   parseAttempt,
   parseDraft,
@@ -12,6 +16,7 @@ import {
   readPhone,
   withProblems,
   wrongFields,
+  type Followed,
   type FormInput,
   type OrderContent,
 } from "@/components/order/order-logic";
@@ -20,6 +25,7 @@ import { normalizePhone } from "@/server/input";
 const form: FormInput = {
   name: " Aziza  Karimova ",
   phone: "90 000 00 01",
+  deliveryAddress: " Bobur ko‘chasi 5\nMaktab yonida ",
   pickupAt: "2026-06-15T09:00:00.000Z",
   cardText: " Tabriklayman! ",
   note: "",
@@ -28,6 +34,7 @@ const form: FormInput = {
 const content: OrderContent = {
   name: "Aziza Karimova",
   phone: "+998900000001",
+  deliveryAddress: "Bobur ko‘chasi 5\nMaktab yonida",
   pickupAt: "2026-06-15T09:00:00.000Z",
   cardText: "Tabriklayman!",
   note: "",
@@ -70,6 +77,7 @@ describe("reading the form", () => {
       value: {
         name: "Aziza Karimova",
         phone: "+998900000001",
+        deliveryAddress: "Bobur ko‘chasi 5\nMaktab yonida",
         pickupAt: form.pickupAt,
         cardText: "Tabriklayman!",
         note: "",
@@ -82,14 +90,32 @@ describe("reading the form", () => {
       readForm({
         name: "",
         phone: "1",
+        deliveryAddress: " uy ",
         pickupAt: "",
         cardText: "a".repeat(301),
         note: "a".repeat(501),
       }),
     ).toEqual({
       ok: false,
-      fields: ["name", "phone", "pickupAt", "cardText", "note"],
+      fields: [
+        "name",
+        "phone",
+        "deliveryAddress",
+        "pickupAt",
+        "cardText",
+        "note",
+      ],
     });
+  });
+
+  it("takes an address of 5 to 300 characters", () => {
+    const read = (deliveryAddress: string) =>
+      readForm({ ...form, deliveryAddress }).ok;
+    expect(read("Uy 12")).toBe(true);
+    expect(read("a".repeat(300))).toBe(true);
+    expect(read(" Uy 1 ")).toBe(false);
+    expect(read("A  \n\n\n 1")).toBe(false);
+    expect(read("a".repeat(301))).toBe(false);
   });
 });
 
@@ -104,6 +130,7 @@ describe("the submit key", () => {
   it.each([
     { name: "Boshqa" },
     { phone: "+998900000002" },
+    { deliveryAddress: "Bobur ko‘chasi 6" },
     { pickupAt: "2026-06-15T09:30:00.000Z" },
     { cardText: "" },
     { note: "Lenta qizil bo‘lsin" },
@@ -130,7 +157,13 @@ describe("the submit key", () => {
   );
 
   it("reads a broken draft as empty fields", () => {
-    const empty = { name: "", phone: "", pickupAt: "", note: "" };
+    const empty = {
+      name: "",
+      phone: "",
+      deliveryAddress: "",
+      pickupAt: "",
+      note: "",
+    };
     expect(parseDraft("nonsense")).toEqual(empty);
     expect(parseDraft('{"name":"Ali","phone":5}')).toEqual({
       ...empty,
@@ -212,6 +245,59 @@ describe("the answer of the API", () => {
       { ...line(2), problem: short },
       { variantId: 3, quantity: 2, problem: { code: "unavailable" } },
     ]);
+  });
+});
+
+describe("delivery and payment", () => {
+  it("says what the delivery costs", () => {
+    expect(deliveryLabel(null)).toBe("telefonda kelishiladi");
+    expect(deliveryLabel(0)).toBe("Bepul");
+    expect(deliveryLabel(25_000)).toBe("25\u00a0000\u00a0so‘m");
+  });
+
+  it("groups the card number by four", () => {
+    expect(groupCard("8600123412341234")).toBe("8600 1234 1234 1234");
+    expect(groupCard("8600 1234 1234 1234")).toBe("8600 1234 1234 1234");
+  });
+
+  const order: Followed = {
+    status: "new",
+    payment: "pending",
+    rejectReason: null,
+    payBefore: new Date("2026-06-15T09:00:00.000Z"),
+    telegram: false,
+  };
+
+  it("sees the page and the answer of the API as the same order", () => {
+    const answer = JSON.parse(JSON.stringify(order)) as Followed;
+    expect(followKey(answer)).toBe(followKey(order));
+  });
+
+  it.each([
+    { status: "confirmed" },
+    { payment: "waiting_approval" },
+    { rejectReason: "Pul tushmagan" },
+    { payBefore: "2026-06-15T10:00:00.000Z" },
+    { payBefore: null },
+    { telegram: true },
+  ] satisfies Partial<Followed>[])("notices %j", (change) => {
+    expect(followKey({ ...order, ...change })).not.toBe(followKey(order));
+  });
+
+  it("asks often while the payment can change, then slowly, then never", () => {
+    const pause = (
+      status: Followed["status"],
+      payment: Followed["payment"],
+      failures = 0,
+    ) => followPause({ status, payment }, failures);
+    expect(pause("new", "pending")).toBe(5_000);
+    expect(pause("new", "waiting_approval")).toBe(5_000);
+    expect(pause("confirmed", "paid")).toBe(30_000);
+    expect(pause("cancelled", "refund_due")).toBe(30_000);
+    expect(pause("cancelled", "pending")).toBeNull();
+    expect(pause("delivered", "paid")).toBeNull();
+    expect(pause("new", "pending", 2)).toBe(20_000);
+    expect(pause("new", "pending", 50)).toBe(60_000);
   });
 });
 

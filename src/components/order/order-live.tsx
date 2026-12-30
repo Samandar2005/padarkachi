@@ -2,60 +2,80 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { copyText } from "@/components/shop/copy-button";
 import { showToast } from "@/components/shop/toaster";
 import { messages } from "@/messages";
-import type { OrderStatus } from "@/server/orders";
+import { followKey, followPause, type Followed } from "./order-logic";
 
-const EVERY = 30_000;
+const TIMEOUT = 15_000;
 
 /**
- * Follows the status and the connection to Telegram while the tab is visible. The API is asked first and the
+ * Follows the order while the tab is visible. The API is asked first and the
  * page refreshed only after a change: a refresh that fails, for example without
  * a network, would replace the page with the browser's own error page.
  */
-export function FollowStatus({
+export function FollowOrder({
   token,
-  status,
-  telegram,
+  order: { status, payment },
+  shown,
 }: {
   token: string;
-  status: OrderStatus;
-  telegram: boolean;
+  order: Pick<Followed, "status" | "payment">;
+  /** `followKey` of what the page shows now. */
+  shown: string;
 }) {
   const router = useRouter();
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let askedAt = Date.now();
+    let failures = 0;
+    let asking = false;
     let stopped = false;
 
-    async function ask() {
+    /** One timer at most; coming back after a longer time asks at once. */
+    function plan() {
+      clearTimeout(timer);
+      const pause = followPause({ status, payment }, failures);
+      if (stopped || asking || pause === null) return;
       if (document.visibilityState !== "visible") return;
-      if (Date.now() - askedAt < EVERY) return;
-      askedAt = Date.now();
-      try {
-        const response = await fetch(`/api/orders/${token}`);
-        if (!response.ok) return;
-        const order = (await response.json()) as {
-          status: OrderStatus;
-          telegram: boolean;
-        };
-        if (stopped) return;
-        if (order.status !== status || order.telegram !== telegram) {
-          router.refresh();
-        }
-      } catch {
-        // The next round asks again.
-      }
+      timer = setTimeout(ask, Math.max(0, askedAt + pause - Date.now()));
     }
 
-    const timer = setInterval(ask, EVERY + 100);
-    document.addEventListener("visibilitychange", ask);
+    async function ask() {
+      asking = true;
+      try {
+        const response = await fetch(`/api/orders/${token}`, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(TIMEOUT),
+        });
+        if (!response.ok) throw new Error(`Status ${response.status}`);
+        const order = (await response.json()) as Followed;
+        failures = 0;
+        if (!stopped && followKey(order) !== shown) router.refresh();
+      } catch {
+        failures++;
+      }
+      askedAt = Date.now();
+      asking = false;
+      plan();
+    }
+
+    function onOnline() {
+      failures = 0;
+      plan();
+    }
+
+    plan();
+    document.addEventListener("visibilitychange", plan);
+    window.addEventListener("online", onOnline);
     return () => {
       stopped = true;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", ask);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", plan);
+      window.removeEventListener("online", onOnline);
     };
-  }, [router, status, telegram, token]);
+  }, [payment, router, shown, status, token]);
 
   return null;
 }
@@ -64,14 +84,10 @@ export function CopyLink() {
   const text = messages.cart.order;
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(
-        window.location.origin + window.location.pathname,
-      );
-      showToast(text.copied);
-    } catch {
-      showToast(text.copyFailed);
-    }
+    const { origin, pathname } = window.location;
+    showToast(
+      (await copyText(origin + pathname)) ? text.copied : text.copyFailed,
+    );
   }
 
   return (

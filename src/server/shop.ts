@@ -1,22 +1,25 @@
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { storeSettings, type WorkingHours } from "@/db/schema";
-import { invalidPaths, phone, type InvalidInput } from "./input";
+import { invalidPaths, MAX_PRICE, phone, type InvalidInput } from "./input";
 import { fail, ok, type Result } from "./result";
 
 export type ShopInfo = {
   phone: string | null;
   workingHours: WorkingHours | null;
   timezone: string;
+  /** 0 is free; null is agreed by phone and paid to the courier. */
+  deliveryPrice: number | null;
 };
 
-/** Null fields are the ones the owner has not filled in yet. */
+/** Null contacts are the ones the owner has not filled in yet. */
 export async function getShopInfo(db: Db): Promise<ShopInfo> {
   const [shop] = await db
     .select({
       phone: storeSettings.phone,
       workingHours: storeSettings.workingHours,
       timezone: storeSettings.timezone,
+      deliveryPrice: storeSettings.deliveryPrice,
     })
     .from(storeSettings);
   if (!shop) throw new Error("store_settings has no row");
@@ -52,6 +55,7 @@ const settingsInput = z.object({
     sat: day,
     sun: day,
   }),
+  deliveryPrice: z.int().min(0).max(MAX_PRICE).nullable(),
 });
 
 export async function saveSettings(

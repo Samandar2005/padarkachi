@@ -6,11 +6,14 @@ export function Dialog({
   open,
   title,
   onClose,
+  className = "dialog",
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  /** `viewer` takes the whole screen. */
+  className?: "dialog" | "viewer";
   children: ReactNode;
 }) {
   const id = useId();
@@ -30,7 +33,12 @@ export function Dialog({
   useLayoutEffect(() => () => close.current(), []);
 
   return (
-    <dialog ref={dialog} className="dialog" aria-labelledby={id} onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className={className}
+      aria-labelledby={id}
+      onClose={onClose}
+    >
       {open && (
         <>
           <h2 id={id} className="heading">

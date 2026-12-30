@@ -23,12 +23,13 @@ import type { OrderStatus } from "@/server/orders";
 import { getShopInfo } from "@/server/shop";
 
 const text = messages.admin.order;
+const payment = messages.admin.payment;
 const PATH = "/admin/buyurtmalar";
 const STATUSES: OrderStatus[] = [
   "new",
   "confirmed",
-  "ready",
-  "picked_up",
+  "on_the_way",
+  "delivered",
   "cancelled",
 ];
 const names = { ...messages.cart.order.status, new: text.newStatus };
@@ -127,6 +128,9 @@ async function Orders({ searchParams }: { searchParams: Search }) {
                   </p>
                   <p className="small muted">
                     {formatPhone(order.phone)} · {text.pieces(order.itemCount)}
+                  </p>
+                  <p className="small">
+                    {payment.title}: {payment.state[order.payment]}
                   </p>
                 </div>
                 <div className="row-end">

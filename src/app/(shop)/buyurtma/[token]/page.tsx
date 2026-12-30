@@ -2,17 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { fullDay } from "@/components/order/order-logic";
-import { CopyLink, FollowStatus } from "@/components/order/order-live";
+import {
+  dayLabel,
+  deliveryLabel,
+  followKey,
+  fullDay,
+} from "@/components/order/order-logic";
+import { CopyLink, FollowOrder } from "@/components/order/order-live";
 import styles from "@/components/order/order.module.css";
+import { PaymentBlock } from "@/components/order/payment-block";
 import { getDb } from "@/db/client";
 import { formatPrice } from "@/lib/format";
 import { typo } from "@/lib/text";
 import { messages } from "@/messages";
 import { getPublicOrder, type OrderStatus } from "@/server/orders";
+import { getPaymentCard } from "@/server/payments";
 import { shopClock } from "@/server/pickup";
 import { getShopInfo } from "@/server/shop";
-import { botLink } from "@/server/telegram";
+import { botLink, payLink } from "@/server/telegram";
 import { startPayload } from "@/server/telegram-customers";
 
 const text = messages.cart.order;
@@ -56,22 +63,38 @@ async function Order({ params }: { params: Params }) {
   ]);
   if (!order) notFound();
 
-  const { status, shop } = order;
+  const { status, payment, shop } = order;
+  const isOver = status === "delivered" || status === "cancelled";
+  const card = getPaymentCard();
+  // The bot takes receipts only for new orders.
+  const receiptLink = status === "new" ? payLink(order.orderCode) : null;
+  const paysNow =
+    payment === "pending" &&
+    card !== null &&
+    receiptLink !== null;
   const pickup = shopClock(order.pickupAt, timezone);
   const pickupDay = fullDay({ date: pickup.date, weekday: pickup.day });
 
   return (
     <>
-      {status !== "picked_up" && status !== "cancelled" && (
-        <FollowStatus
-          token={token}
-          status={status}
-          telegram={order.telegram}
-        />
-      )}
+      <FollowOrder
+        token={token}
+        order={{ status, payment }}
+        shown={followKey(order)}
+      />
       <h1 className="title">{text.number(order.orderNumber)}</h1>
       <div className={styles.order}>
         <div className={styles.stack}>
+          {!isOver && (
+            <PaymentBlock
+              payment={payment}
+              rejectReason={order.rejectReason}
+              total={order.total}
+              card={card}
+              payLink={receiptLink}
+              payUntil={order.payBefore && until(order.payBefore, timezone)}
+            />
+          )}
           <div className={styles.state} role="status">
             <span className="muted">{text.statusLabel}:</span>
             <span className={`status status-${status}`}>
@@ -81,12 +104,15 @@ async function Order({ params }: { params: Params }) {
           {status === "cancelled" ? (
             <div className="note note-bad">
               <b>{text.cancelledTitle}</b>
+              {payment === "refund_due" && <p>{text.pay.refundDue}</p>}
+              {payment === "refunded" && <p>{text.pay.refunded}</p>}
               <p>{text.cancelledText}</p>
             </div>
           ) : (
             <StatusPath status={status} />
           )}
-          {status !== "cancelled" && status !== "picked_up" && (
+          {/* The payment block already leads to the bot. */}
+          {!isOver && (order.telegram || !paysNow) && (
             <TelegramLine token={token} connected={order.telegram} />
           )}
           <dl className={styles.facts}>
@@ -133,13 +159,19 @@ async function Order({ params }: { params: Params }) {
                 </li>
               ))}
             </ul>
+            <div className={styles.delivery}>
+              <span>{messages.cart.delivery}</span>
+              <span className={order.deliveryPrice ? "price" : undefined}>
+                {deliveryLabel(order.deliveryPrice)}
+              </span>
+            </div>
+            {order.deliveryPrice === null && (
+              <p className="help">{messages.cart.deliveryByPhoneHelp}</p>
+            )}
             <div className="total">
               <span>{messages.cart.total}</span>
               <span className="sum">{formatPrice(order.total)}</span>
             </div>
-            {status !== "cancelled" && status !== "picked_up" && (
-              <p className="muted">{text.payment}</p>
-            )}
           </section>
           <div className="note">
             <b>{text.saveTitle}</b>
@@ -152,6 +184,13 @@ async function Order({ params }: { params: Params }) {
       </div>
     </>
   );
+}
+
+/** "Bugun, soat 16:20 gacha", by the shop's clock. */
+function until(instant: Date, timezone: string): string {
+  const { date, day, time } = shopClock(instant, timezone);
+  const today = shopClock(new Date(), timezone).date;
+  return text.pay.until(dayLabel({ date, weekday: day }, today), time);
 }
 
 /** Where messages about the order go, or how to get them. */
@@ -179,7 +218,7 @@ function TelegramLine({
   );
 }
 
-const STEPS = ["new", "confirmed", "ready", "picked_up"] as const;
+const STEPS = ["new", "confirmed", "on_the_way", "delivered"] as const;
 
 function StatusPath({ status }: { status: Exclude<OrderStatus, "cancelled"> }) {
   const current = STEPS.indexOf(status);
@@ -187,7 +226,7 @@ function StatusPath({ status }: { status: Exclude<OrderStatus, "cancelled"> }) {
     <ol className="path" aria-label={text.path}>
       {STEPS.map((step, index) => {
         const isCurrent = index === current;
-        const isDone = index < current || status === "picked_up";
+        const isDone = index < current || status === "delivered";
         return (
           <li
             key={step}

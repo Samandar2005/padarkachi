@@ -4,6 +4,8 @@ import { fail, ok, type Result } from "./result";
 import type { Telegram } from "./telegram-config";
 
 const MAX_AGE = 24 * 60 * 60;
+/** Opens the admin panel, so a copy of the data must not be of use for long. */
+export const MAX_ADMIN_AGE = 60 * 60;
 /** The clocks of Telegram and of this server may differ a little. */
 const MAX_AHEAD = 5 * 60;
 const MAX_LENGTH = 8 * 1024;
@@ -29,6 +31,7 @@ export function verifyInitData(
   initData: string,
   { token }: Pick<Telegram, "token">,
   now = new Date(),
+  maxAge = MAX_AGE,
 ): Result<TelegramUser, TelegramLoginError> {
   const refused = fail({ code: "telegram_login_failed" });
   if (initData.length > MAX_LENGTH) return refused;
@@ -52,7 +55,7 @@ export function verifyInitData(
   const signedAt = Number(values.get("auth_date"));
   const age = now.getTime() / 1000 - signedAt;
   // Written so that NaN is refused as well.
-  if (!(age <= MAX_AGE && age >= -MAX_AHEAD)) return refused;
+  if (!(age <= maxAge && age >= -MAX_AHEAD)) return refused;
 
   try {
     const user = telegramUser.safeParse(JSON.parse(values.get("user") ?? ""));

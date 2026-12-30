@@ -7,10 +7,13 @@ import { getDb } from "@/db/client";
 import { isPhoto } from "@/lib/photo";
 import { logIn, saveAdmin } from "@/server/auth";
 import { LoginThrottle } from "@/server/login-throttle";
+import { getShopInfo } from "@/server/shop";
 import { productInput, tempUploadDir, variantInput } from "./admin-fixtures";
 import {
+  addAdmin,
   addProduct,
   addVariant,
+  approve,
   only,
   orderInput,
   placeOrder,
@@ -30,6 +33,9 @@ vi.mock("next/headers", () => ({
 const uploadDir = await tempUploadDir();
 
 const orderStatus = await import("@/app/api/admin/orders/[id]/status/route");
+const payment = await import("@/app/api/admin/orders/[id]/payment/route");
+const receiptFile = await import("@/app/api/admin/receipts/[id]/file/route");
+const telegramLink = await import("@/app/api/admin/telegram/link/route");
 const products = await import("@/app/api/admin/products/route");
 const product = await import("@/app/api/admin/products/[id]/route");
 const images = await import("@/app/api/admin/images/route");
@@ -46,6 +52,9 @@ type Handler = (
 
 const ROUTES: [string, string, Handler][] = [
   ["order status", "POST", orderStatus.POST as Handler],
+  ["payment", "POST", payment.POST as Handler],
+  ["Telegram link", "POST", telegramLink.POST as Handler],
+  ["Telegram link", "DELETE", telegramLink.DELETE as Handler],
   ["new product", "POST", products.POST as Handler],
   ["product", "PUT", product.PUT as Handler],
   ["product", "DELETE", product.DELETE as Handler],
@@ -155,11 +164,24 @@ describe("every admin route", () => {
     }),
   );
 
+  it("receipts answer 401 to a stranger", () =>
+    withCommits(async () => {
+      const show = () =>
+        receiptFile.GET(new Request("https://shop.test/api"), {
+          params: Promise.resolve({ id: "1" }),
+        });
+      expect((await show()).status).toBe(401);
+      jar.cookies.set("padarka_admin_telegram", { value: "made-up" });
+      expect((await show()).status).toBe(401);
+    }));
+
   it("answers 404 to an id that cannot be one", () =>
     withCommits(async (db) => {
       await signIn(db);
       const expected: [Handler, string, string][] = [
         [orderStatus.POST as Handler, "POST", "order_not_found"],
+        [payment.POST as Handler, "POST", "order_not_found"],
+        [receiptFile.GET as Handler, "GET", "receipt_not_found"],
         [product.PUT as Handler, "PUT", "product_not_found"],
         [product.DELETE as Handler, "DELETE", "product_not_found"],
         [category.PUT as Handler, "PUT", "category_not_found"],
@@ -257,12 +279,17 @@ describe("admin API", () => {
       const send = (body: unknown) =>
         call(orderStatus.POST as Handler, "POST", { id, body });
       expect(await send({ to: "confirmed" })).toEqual({
-        code: 200,
-        body: { status: "confirmed" },
-      });
-      expect(await send({ to: "confirmed" })).toEqual({
         code: 409,
-        body: error("invalid_transition", { from: "confirmed" }),
+        body: error("payment_required"),
+      });
+      expect(await send({ to: "delivered" })).toEqual({
+        code: 409,
+        body: error("invalid_transition", { from: "new" }),
+      });
+      await approve(db, id, (await addAdmin(db)).id);
+      expect(await send({ to: "on_the_way" })).toEqual({
+        code: 200,
+        body: { status: "on_the_way" },
       });
       expect(await send({ to: "cancelled" })).toEqual({
         code: 400,
@@ -302,14 +329,23 @@ describe("admin API", () => {
       const workingHours = Object.fromEntries(days.map((day) => [day, null]));
       const put = (input: object) =>
         call(settings.PUT as Handler, "PUT", { body: input });
-      expect(await put({ phone: "901234567", workingHours })).toEqual({
-        code: 200,
-        body: { status: "ok" },
-      });
-      expect(await put({ phone: "", workingHours })).toEqual({
+      const form = { phone: "901234567", workingHours, deliveryPrice: 25_000 };
+      expect(await put(form)).toEqual({ code: 200, body: { status: "ok" } });
+      expect(await getShopInfo(db)).toMatchObject({ deliveryPrice: 25_000 });
+      for (const deliveryPrice of [0, null]) {
+        expect((await put({ ...form, deliveryPrice })).code).toBe(200);
+        expect(await getShopInfo(db)).toMatchObject({ deliveryPrice });
+      }
+      expect(await put({ ...form, phone: "" })).toEqual({
         code: 400,
         body: error("invalid_input", { fields: ["phone"] }),
       });
+      for (const deliveryPrice of [undefined, -1, 0.5, "5", 1e12]) {
+        expect(await put({ ...form, deliveryPrice })).toEqual({
+          code: 400,
+          body: error("invalid_input", { fields: ["deliveryPrice"] }),
+        });
+      }
     }));
 });
 

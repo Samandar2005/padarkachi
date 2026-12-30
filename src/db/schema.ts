@@ -9,6 +9,7 @@ import {
   pgEnum,
   pgSequence,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -36,21 +37,26 @@ export const orderSource = pgEnum("order_source", ["web", "mini_app"]);
 export const orderStatus = pgEnum("order_status", [
   "new",
   "confirmed",
-  "ready",
-  "picked_up",
+  "on_the_way",
+  "delivered",
   "cancelled",
 ]);
 
 export const paymentProvider = pgEnum("payment_provider", [
+  /** Only orders from before the courier have these. */
   "in_store",
   "click",
   "payme",
+  /** A transfer to the shop's card, checked by an admin. */
+  "card_p2p",
 ]);
 
+/** What each one means is told at `PaymentState` in `admin-types.ts`. */
 export const paymentStatus = pgEnum("payment_status", [
   "pending",
+  "waiting_approval",
   "paid",
-  "failed",
+  "refund_due",
   "refunded",
 ]);
 
@@ -139,7 +145,20 @@ export const admins = pgTable("admins", {
   passwordHash: text("password_hash").notNull(),
   name: text("name").notNull(),
   isActive: boolean("is_active").notNull().default(true),
+  /** The admin's own account, connected with a one-time link. */
+  telegramId: bigint("telegram_id", { mode: "number" }).unique(),
+  /** Only shown. A username can pass on to somebody else. */
+  telegramUsername: text("telegram_username"),
   createdAt: createdAt(),
+});
+
+/** At most one unused link per admin; a new one replaces it. */
+export const adminLinkCodes = pgTable("admin_link_codes", {
+  adminId: integer("admin_id")
+    .primaryKey()
+    .references(() => admins.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").notNull().unique(),
+  expiresAt: timestamptz("expires_at").notNull(),
 });
 
 export const adminSessions = pgTable(
@@ -150,6 +169,11 @@ export const adminSessions = pgTable(
       .notNull()
       .references(() => admins.id, { onDelete: "cascade" }),
     tokenHash: text("token_hash").notNull().unique(),
+    /**
+     * Set when it was opened inside Telegram: it then lasts only as long as the
+     * admin stays connected to this account.
+     */
+    telegramId: bigint("telegram_id", { mode: "number" }),
     expiresAt: timestamptz("expires_at").notNull(),
     createdAt: createdAt(),
   },
@@ -186,6 +210,14 @@ export const orders = pgTable(
       .default(sql`nextval('order_number_seq')`),
     /** Random (v4) uuid: the only key to the public order status page. */
     publicToken: uuid("public_token").notNull().unique().defaultRandom(),
+    /**
+     * For `t.me/<bot>?start=pay_<code>`, where only `A-Za-z0-9_-` may be used.
+     * As hard to guess as the token (122 random bits).
+     */
+    orderCode: text("order_code")
+      .notNull()
+      .unique()
+      .default(sql`replace(gen_random_uuid()::text, '-', '')`),
     /** Chosen by the client once per checkout, so a repeated submit is found. */
     idempotencyKey: uuid("idempotency_key").notNull().unique(),
     /** Hash of the submitted content: the same key must mean the same order. */
@@ -197,6 +229,10 @@ export const orders = pgTable(
     status: orderStatus("status").notNull().default("new"),
     customerName: text("customer_name").notNull(),
     phone: text("phone").notNull(),
+    deliveryAddress: text("delivery_address").notNull(),
+    /** Part of `total`. Null: agreed by phone and paid to the courier. */
+    deliveryPrice: money("delivery_price"),
+    /** When the customer wants the delivery. */
     pickupAt: timestamptz("pickup_at").notNull(),
     note: text("note"),
     /** Greeting card message. */
@@ -210,11 +246,12 @@ export const orders = pgTable(
     index("orders_customer_id_idx").on(t.customerId),
     index("orders_status_created_at_idx").on(t.status, t.createdAt),
     index("orders_created_at_idx").on(t.createdAt),
-    // Serves the limit on unconfirmed orders per phone.
+    // Serves the limit on unpaid orders per phone.
     index("orders_new_phone_idx")
       .on(t.phone)
       .where(sql`${t.status} = 'new'`),
     check("orders_total_not_negative", sql`${t.total} >= 0`),
+    check("orders_delivery_price_not_negative", sql`${t.deliveryPrice} >= 0`),
   ],
 );
 
@@ -267,6 +304,7 @@ export const orderStatusHistory = pgTable(
   (t) => [index("order_status_history_order_id_idx").on(t.orderId)],
 );
 
+/** Exactly one per order, made together with it. */
 export const payments = pgTable(
   "payments",
   {
@@ -274,34 +312,92 @@ export const payments = pgTable(
     /** An order with payment records cannot be deleted. */
     orderId: integer("order_id")
       .notNull()
+      .unique()
       .references(() => orders.id, { onDelete: "restrict" }),
     provider: paymentProvider("provider").notNull(),
     status: paymentStatus("status").notNull().default("pending"),
     amount: money("amount").notNull(),
-    /** The provider's transaction id; null for in-store payments. */
+    /** The provider's transaction id; null when there is no such thing. */
     externalId: text("external_id"),
+    /**
+     * While the payment is pending, its order is cancelled after this time.
+     * Null: the customer cannot pay without the shop's help, so nobody hurries.
+     */
+    payBefore: timestamptz("pay_before"),
     paidAt: timestamptz("paid_at"),
+    refundedAt: timestamptz("refunded_at"),
+    refundedByAdminId: integer("refunded_by_admin_id").references(
+      () => admins.id,
+      { onDelete: "restrict" },
+    ),
     createdAt: createdAt(),
   },
   (t) => [
-    index("payments_order_id_idx").on(t.orderId),
+    index("payments_status_idx").on(t.status),
     unique("payments_provider_external_id_unique").on(t.provider, t.externalId),
     check("payments_amount_positive", sql`${t.amount} > 0`),
   ],
 );
 
+export const receiptKind = pgEnum("receipt_kind", ["photo", "pdf"]);
+
+export const receiptState = pgEnum("receipt_state", [
+  "waiting",
+  "approved",
+  "rejected",
+  /** The customer sent another one before anybody looked. */
+  "replaced",
+  /** The order was cancelled before anybody looked. */
+  "order_cancelled",
+]);
+
+/** Proofs of payment. The files stay with Telegram, only their ids are here. */
+export const receipts = pgTable(
+  "receipts",
+  {
+    id: id(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "restrict" }),
+    /** How it is shown. */
+    kind: receiptKind("kind").notNull(),
+    /** How it came: Telegram sends a file on only as what it was. */
+    isDocument: boolean("is_document").notNull(),
+    fileId: text("file_id").notNull(),
+    /** The same for the same file, whoever sends it on. */
+    fileUniqueId: text("file_unique_id").notNull(),
+    fileSize: integer("file_size"),
+    state: receiptState("state").notNull().default("waiting"),
+    /** The customer reads it. */
+    rejectReason: text("reject_reason"),
+    decidedAt: timestamptz("decided_at"),
+    decidedByAdminId: integer("decided_by_admin_id").references(
+      () => admins.id,
+      { onDelete: "restrict" },
+    ),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("receipts_order_id_idx").on(t.orderId),
+    index("receipts_file_unique_id_idx").on(t.fileUniqueId),
+    uniqueIndex("receipts_single_waiting")
+      .on(t.orderId)
+      .where(sql`${t.state} = 'waiting'`),
+  ],
+);
+
 // Telegram
 
-/**
- * Who gets the message follows from its kind: the customer of the order, or the
- * admin group.
- */
+/** `admin_...` goes to an admin or to the group, the rest to the customer. */
 export const telegramMessageKind = pgEnum("telegram_message_kind", [
   "order_created",
   "order_confirmed",
-  "order_ready",
+  "order_on_the_way",
+  "order_delivered",
   "order_cancelled",
+  "receipt_rejected",
   "admin_new_order",
+  "admin_receipt",
 ]);
 
 export const telegramMessageStatus = pgEnum("telegram_message_status", [
@@ -325,6 +421,14 @@ export const telegramMessages = pgTable(
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
     kind: telegramMessageKind("kind").notNull(),
+    /** Whom an `admin_...` message goes to; null for the group. */
+    adminId: integer("admin_id").references(() => admins.id, {
+      onDelete: "cascade",
+    }),
+    /** The receipt that the message is about, if it is about one. */
+    receiptId: integer("receipt_id").references(() => receipts.id, {
+      onDelete: "cascade",
+    }),
     status: telegramMessageStatus("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
     /** While a sender works on the row, the time another one may take over. */
@@ -335,12 +439,55 @@ export const telegramMessages = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    // One recipient per kind, so this also means once per recipient.
-    unique("telegram_messages_order_id_kind_unique").on(t.orderId, t.kind),
+    // Nobody is told the same thing twice.
+    unique("telegram_messages_once")
+      .on(t.orderId, t.kind, t.receiptId, t.adminId)
+      .nullsNotDistinct(),
     index("telegram_messages_pending_idx")
       .on(t.nextAttemptAt)
       .where(sql`${t.status} = 'pending'`),
   ],
+);
+
+/**
+ * Every message in which a receipt can be decided on. As soon as it has been,
+ * wherever that was, the buttons come off all of them. What is left to do
+ * follows from the state of the receipt, so no copy can be forgotten.
+ */
+export const telegramReceiptCopies = pgTable(
+  "telegram_receipt_copies",
+  {
+    chatId: bigint("chat_id", { mode: "number" }).notNull(),
+    messageId: integer("message_id").notNull(),
+    receiptId: integer("receipt_id")
+      .notNull()
+      .references(() => receipts.id, { onDelete: "cascade" }),
+    /** The text belongs to the file. Otherwise it is a message of its own. */
+    isCaption: boolean("is_caption").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamptz("next_attempt_at").notNull().defaultNow(),
+    /** The buttons are off, or could not be taken off. */
+    finishedAt: timestamptz("finished_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.chatId, t.messageId] }),
+    index("telegram_receipt_copies_open_idx")
+      .on(t.receiptId)
+      .where(sql`${t.finishedAt} is null`),
+  ],
+);
+
+/** Questions for a reason of their own. The admin answers by replying. */
+export const telegramReasonQuestions = pgTable(
+  "telegram_reason_questions",
+  {
+    chatId: bigint("chat_id", { mode: "number" }).notNull(),
+    messageId: integer("message_id").notNull(),
+    receiptId: integer("receipt_id")
+      .notNull()
+      .references(() => receipts.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.chatId, t.messageId] })],
 );
 
 // Store settings
@@ -368,6 +515,16 @@ export const storeSettings = pgTable(
     phone: text("phone"),
     workingHours: jsonb("working_hours").$type<WorkingHours>(),
     timezone: text("timezone").notNull().default("Asia/Tashkent"),
+    /** 0 is free. Null: agreed by phone and paid to the courier. */
+    deliveryPrice: money("delivery_price"),
+    /** Which bot has which picture as its profile photo, see `telegram.ts`. */
+    botPhoto: text("bot_photo"),
   },
-  (t) => [check("store_settings_single_row", sql`${t.id} = 1`)],
+  (t) => [
+    check("store_settings_single_row", sql`${t.id} = 1`),
+    check(
+      "store_settings_delivery_price_not_negative",
+      sql`${t.deliveryPrice} >= 0`,
+    ),
+  ],
 );

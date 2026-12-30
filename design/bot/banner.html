@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="uz">
+<meta charset="utf-8">
+<title>Bot bannerlari</title>
+<!-- Bitta banner: banner.html?salom. Hammasini rasmga aylantirish: node design/bot/yigish.mjs -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Forum&family=Onest:wght@400;500&display=block" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1280px; height: 640px; overflow: hidden; background: #1d1826; color: #f4eeeb; font-family: Onest, sans-serif; }
+  .b { position: relative; width: 1280px; height: 640px; overflow: hidden; }
+  .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, #1d1826f2 0%, #1d1826c4 34%, #1d182640 60%, transparent 78%); }
+  .brand { position: absolute; top: 52px; left: 64px; display: flex; align-items: center; gap: 16px; font: 400 34px/1 Forum, serif; }
+  .brand img { width: 56px; }
+  .text { position: absolute; left: 64px; bottom: 74px; width: 640px; }
+  h1 { font: 400 92px/.98 Forum, serif; text-wrap: balance; }
+  p { margin-top: 22px; font-size: 30px; line-height: 1.35; color: #ecdcdc; }
+  .thing { position: absolute; }
+  .glow { position: absolute; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff3e9, #ecc0b6 58%, #b07a86); }
+  .logo { width: 640px; height: 640px; background: radial-gradient(circle at 50% 38%, #5b3350, #1d1826 72%); display: grid; place-items: center; }
+  .logo img { width: 410px; }
+</style>
+<body>
+<script>
+  const P = '../../public/';
+  const img = (src, style) => `<img class="thing" src="${P}${src}" style="${style}" alt="">`;
+  const moon = (style) => `<div class="glow" style="${style}"></div>`;
+  const box = 'olam/quti.webp';
+  const all = {
+    salom: { bg: 'olam/manzara.webp', at: '50% 62%', title: 'Sovg‘alar olami', text: 'Gullar, atirlar va kosmetika', things: '' },
+    qabul: { bg: 'olam/sahna.webp', at: '50% 78%', title: 'Buyurtma qabul qilindi', text: 'Bir qadam qoldi: to‘lov',
+      things: img(box, 'right:70px;bottom:-34px;width:500px') },
+    tolov: { bg: 'olam/sahna.webp', at: '50% 78%', title: 'To‘lov tasdiqlandi', text: 'Sovg‘angizni tayyorlayapmiz',
+      things: img('namuna/aralash-guldasta.webp', 'right:300px;bottom:188px;width:290px') + img('namuna/gulli-atir.webp', 'right:130px;bottom:226px;width:190px') + img(box, 'right:70px;bottom:-74px;width:500px') },
+    kuryer: { bg: 'olam/manzara.webp', at: '0% 88%', title: 'Kuryer yo‘lda', text: 'Sovg‘angiz sizga yetib boryapti',
+      things: img('olam/lenta.webp', 'right:-250px;bottom:-60px;width:1080px') + img('namuna/sovga-qutisi.webp', 'right:120px;bottom:96px;width:410px') },
+    yetkazildi: { bg: 'olam/sahna.webp', at: '50% 70%', flip: true, title: 'Sovg‘a yetkazildi', text: 'Bizni tanlaganingiz uchun rahmat',
+      things: moon('right:92px;top:54px;width:530px;height:530px') + img('namuna/qizil-atirgullar-guldastasi.webp', 'right:144px;bottom:22px;width:426px') },
+    bekor: { bg: 'olam/sahna.webp', at: '50% 40%', flip: true, title: 'Buyurtmangiz haqida', text: 'Batafsil pastda yozilgan', things: '' },
+  };
+  const name = location.search.slice(1);
+  if (name === 'logo') {
+    document.body.innerHTML = `<div class="logo"><img src="${P}logo.svg" alt=""></div>`;
+  } else {
+    const b = all[name] ?? all.salom;
+    document.body.innerHTML = `<div class="b" style="background:linear-gradient(#1d1826,#4a2b43)">
+      ${`<img class="bg" src="${P}${b.bg}" style="object-position:${b.at}${b.flip ? ';transform:scaleX(-1)' : ''}" alt="">`}
+      ${b.things}<div class="shade"></div>
+      <div class="brand"><img src="${P}logo.svg" alt="">PADARKA UZ</div>
+      <div class="text"><h1>${b.title}</h1><p>${b.text}</p></div></div>`;
+  }
+</script>
+</body>
+</html>

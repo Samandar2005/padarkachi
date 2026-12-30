@@ -29,12 +29,15 @@ export async function callApi<T = unknown>(
   method: "POST" | "PUT" | "DELETE",
   url: string,
   body?: unknown,
+  headers: Record<string, string> = {},
 ): Promise<Answer<T>> {
   try {
     const response = await fetch(url, {
       method,
       headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
+        body === undefined
+          ? headers
+          : { "Content-Type": "application/json", ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT),
     });

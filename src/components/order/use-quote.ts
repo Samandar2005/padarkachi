@@ -16,7 +16,9 @@ type Request = { body: string; round: number };
 
 export type Quote = {
   lines: Map<number, QuotedLine>;
+  /** Includes `deliveryPrice`, unless that is agreed by phone. */
   total: number;
+  deliveryPrice: number | null;
   /** Kept from earlier answers: the server does not name unavailable lines. */
   names: Map<number, string>;
 };
@@ -56,7 +58,7 @@ export function useQuote(items: CartItem[], onAnswer: () => void) {
           setFailure({ body, round });
           return;
         }
-        const { lines, total } = answer.body as CartQuote;
+        const { lines, total, deliveryPrice } = answer.body as CartQuote;
         setFailure(null);
         setQuote((previous) => {
           const names = new Map(previous?.names);
@@ -70,6 +72,7 @@ export function useQuote(items: CartItem[], onAnswer: () => void) {
             round,
             lines: new Map(lines.map((line) => [line.variantId, line])),
             total,
+            deliveryPrice,
             names,
           };
         });

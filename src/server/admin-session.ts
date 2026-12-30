@@ -7,28 +7,50 @@ import { HttpError } from "./http";
 
 // Connects admin sessions with the browser cookie, for pages and routes alike.
 
-const COOKIE = "padarka_admin";
+/** Who opened the session: the password form, or Telegram. */
+type Entrance = "browser" | "telegram";
 
-const cookieOptions = () =>
-  ({
-    httpOnly: true,
-    sameSite: "lax",
-    secure: getEnv().NODE_ENV === "production",
-    path: "/",
-  }) as const;
+const COOKIES: Record<Entrance, string> = {
+  browser: "padarka_admin",
+  telegram: "padarka_admin_telegram",
+};
 
-export async function startAdminSession(session: Session): Promise<void> {
-  (await cookies()).set(COOKIE, session.token, {
-    ...cookieOptions(),
+const cookieOptions = (entrance: Entrance) =>
+  entrance === "browser"
+    ? ({
+        httpOnly: true,
+        sameSite: "lax",
+        secure: getEnv().NODE_ENV === "production",
+        path: "/",
+      } as const)
+    : // Telegram Web shows the panel in a frame, where a lax cookie is not sent.
+      // Partitioned: it exists only there, and not in frames of other sites.
+      // Writing is guarded by the check of the origin in `route()`.
+      ({
+        httpOnly: true,
+        sameSite: "none",
+        secure: true,
+        partitioned: true,
+        path: "/",
+      } as const);
+
+export async function startAdminSession(
+  session: Session,
+  entrance: Entrance = "browser",
+): Promise<void> {
+  (await cookies()).set(COOKIES[entrance], session.token, {
+    ...cookieOptions(entrance),
     expires: session.expiresAt,
   });
 }
 
 export async function endAdminSession(): Promise<void> {
   const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
-  if (token) await logOut(getDb(), token);
-  jar.set(COOKIE, "", { ...cookieOptions(), maxAge: 0 });
+  for (const entrance of ["browser", "telegram"] as const) {
+    const token = jar.get(COOKIES[entrance])?.value;
+    if (token) await logOut(getDb(), token);
+    jar.set(COOKIES[entrance], "", { ...cookieOptions(entrance), maxAge: 0 });
+  }
 }
 
 /**
@@ -37,9 +59,12 @@ export async function endAdminSession(): Promise<void> {
  * route inside `route()` passes nothing and answers 401.
  */
 export async function requireAdmin(loginPath?: string): Promise<Admin> {
-  const token = (await cookies()).get(COOKIE)?.value;
-  const admin = token ? await getSessionAdmin(getDb(), token) : null;
-  if (admin) return admin;
+  const jar = await cookies();
+  for (const name of Object.values(COOKIES)) {
+    const token = jar.get(name)?.value;
+    const admin = token ? await getSessionAdmin(getDb(), token) : null;
+    if (admin) return admin;
+  }
   if (loginPath !== undefined) redirect(loginPath);
   throw new HttpError(401, "unauthorized");
 }

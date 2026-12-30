@@ -30,7 +30,7 @@ export function ProductView({ product }: { product: ProductDetails }) {
           name={name}
           variants={variants.map((v) => ({ ...v, label: typo(v.label) }))}
         />
-        <p className="small muted">{text.pickup}</p>
+        <p className="small muted">{text.delivery}</p>
         {description && (
           <section>
             <h2 className="group-name">{text.description}</h2>

@@ -14,6 +14,7 @@ export type WebApp = {
   requestWriteAccess(callback: (allowed: boolean) => void): void;
   openLink(url: string): void;
   openTelegramLink(url: string): void;
+  showConfirm(message: string, callback: (yes: boolean) => void): void;
   BackButton: {
     show(): void;
     hide(): void;

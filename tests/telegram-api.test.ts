@@ -26,6 +26,12 @@ import { getTestDatabaseUrl, withCommits, type TestDb } from "./test-db";
 
 const jar = vi.hoisted(() => ({ cookies: new Map<string, { value: string }>() }));
 
+// Whatever the real pictures are, and whether they are there.
+const pictures = vi.hoisted(() => ({ missing: false }));
+vi.mock("@/server/telegram-pictures", () => ({
+  readPicture: async (name: string) =>
+    pictures.missing ? null : Buffer.from(`picture ${name}`),
+}));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => jar.cookies.get(name) }),
@@ -40,6 +46,8 @@ vi.stubEnv("TELEGRAM_BOT_TOKEN", FAKE_TOKEN);
 vi.stubEnv("TELEGRAM_ADMIN_CHAT_ID", String(FAKE_GROUP));
 vi.stubEnv("TELEGRAM_API_ROOT", api.root);
 vi.stubEnv("APP_URL", "https://shop.test");
+vi.stubEnv("PAYMENT_CARD_NUMBER", "8600 1234 1234 1234");
+vi.stubEnv("PAYMENT_CARD_HOLDER", "NAMUNA EGASI");
 
 const server = await import("@/server/telegram");
 const { POST: webhook } = await import("@/app/api/telegram/webhook/route");
@@ -48,6 +56,10 @@ const { POST: order } = await import("@/app/api/orders/route");
 const { GET: publicOrder } = await import("@/app/api/orders/[token]/route");
 const { POST: orderStatus } = await import(
   "@/app/api/admin/orders/[id]/status/route"
+);
+
+const { POST: payment } = await import(
+  "@/app/api/admin/orders/[id]/payment/route"
 );
 
 const telegram = getTelegram();
@@ -59,9 +71,12 @@ const BOBUR: FakeUser = { id: 888, first_name: "Bobur" };
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   react = () => null;
+  pictures.missing = false;
   api.calls.length = 0;
   // Every test starts like a server that has just come up.
-  delete (globalThis as { __padarkaTelegram?: unknown }).__padarkaTelegram;
+  const server = globalThis as Record<string, unknown>;
+  delete server.__padarkaTelegram;
+  delete server.__padarkaPictures;
   log = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -152,6 +167,7 @@ describe("orders from the Mini App", () => {
       });
       const body = await shown.json();
       expect(body.telegram).toBe(true);
+      expect(body).not.toHaveProperty("orderCode");
       expect(JSON.stringify(body)).not.toMatch(/777|Aziza|aziza/);
     }));
 
@@ -268,11 +284,17 @@ describe("orders from the Mini App", () => {
       );
       await sentTo(AZIZA.id);
       const { id } = only(await orders(db));
-      const response = await orderStatus(post({ to: "confirmed" }), {
-        params: Promise.resolve({ id: String(id) }),
-      });
-      expect(response.status).toBe(200);
+      const params = () => ({ params: Promise.resolve({ id: String(id) }) });
+      const paid = await payment(
+        post({ action: "approve", receiptId: null }),
+        params(),
+      );
+      expect(paid.status).toBe(200);
+      expect(await paid.json()).toEqual({ payment: "paid" });
       expect((await sentTo(AZIZA.id, 2))[1]?.text).toContain("tasdiqlandi");
+      const response = await orderStatus(post({ to: "on_the_way" }), params());
+      expect(response.status).toBe(200);
+      expect((await sentTo(AZIZA.id, 3))[2]?.text).toContain("kuryer yo‘lda");
     }));
 });
 
@@ -326,6 +348,34 @@ describe("the webhook", () => {
     });
     await settled();
     expect(api.sent()).toHaveLength(1);
+  });
+
+  it("uploads a picture once, and does without a missing or refused one", async () => {
+    const start = async () => {
+      await update(textUpdate(AZIZA, "/start"));
+      return (await sentTo(AZIZA.id, api.sent().length + 1)).at(-1);
+    };
+    const first = await start();
+    expect(first?.photo).toEqual({ upload: "salom.jpg", size: 13 });
+    const second = await start();
+    expect(second?.photo).toBe(`sent-${first?.message_id}`);
+
+    react = ({ method }) =>
+      method === "sendPhoto"
+        ? { error_code: 400, description: "Bad Request: wrong file identifier" }
+        : null;
+    await update(textUpdate(AZIZA, "/start"));
+    const refused = (await sentTo(AZIZA.id, 4)).at(-1);
+    expect(refused).not.toHaveProperty("photo");
+    expect(refused?.text).toBe(messages.telegram.bot.greeting);
+
+    pictures.missing = true;
+    await update(textUpdate(AZIZA, "/start"));
+    const without = (await sentTo(AZIZA.id, 5)).at(-1);
+    expect(without).not.toHaveProperty("photo");
+    expect(without).toMatchObject({
+      reply_markup: { inline_keyboard: [[{ web_app: {} }]] },
+    });
   });
 
   it("gives a hint to everything else in a private chat", async () => {
@@ -419,12 +469,15 @@ describe("the start of the server", () => {
           "setWebhook",
           "setChatMenuButton",
           "setMyCommands",
+          "setMyDescription",
+          "setMyShortDescription",
+          "setMyProfilePhoto",
         ]),
       );
       expect(api.calls[1]?.payload).toEqual({
         url: "https://shop.test/api/telegram/webhook",
         secret_token: SECRET,
-        allowed_updates: ["message"],
+        allowed_updates: ["message", "callback_query"],
       });
       expect(SECRET).toMatch(/^[\w-]{1,256}$/);
       expect(api.calls[2]?.payload).toMatchObject({
@@ -432,6 +485,76 @@ describe("the start of the server", () => {
       });
       expect(server.botLink()).toBe("https://t.me/padarka_fake_bot");
     }));
+
+  it("sets the rest up when one thing fails, and tries only that again", () =>
+    withCommits(async (db) => {
+      react = ({ method }) =>
+        method === "setChatMenuButton"
+          ? { error_code: 500, description: "Internal Server Error" }
+          : null;
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        server.startTelegram();
+        const count = (name: string) =>
+          api.calls.filter(({ method }) => method === name).length;
+        const until = async (done: () => boolean) => {
+          while (!done()) await new Promise((next) => setImmediate(next));
+        };
+        await until(() => count("setMyProfilePhoto") === 1);
+        expect(count("setWebhook")).toBe(1);
+        expect(await server.getTelegramStatus()).toMatchObject({
+          setupFailure: "unreachable",
+        });
+        react = () => null;
+        // The photo is the last step; the next attempt is planned after it.
+        while (!only(await db.select().from(schema.storeSettings)).botPhoto) {
+          await new Promise((next) => setImmediate(next));
+        }
+        for (let i = 0; i < 50; i++) {
+          await new Promise((next) => setImmediate(next));
+        }
+        await vi.advanceTimersByTimeAsync(5_000);
+        await until(() => count("setChatMenuButton") === 2);
+        expect(count("setWebhook")).toBe(1);
+        expect(count("setMyProfilePhoto")).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    }));
+
+  it("gives the bot its profile photo once, not at every start", () =>
+    withCommits(async (db) => {
+      const photos = () =>
+        api.calls.filter(({ method }) => method === "setMyProfilePhoto");
+      server.startTelegram();
+      await vi.waitFor(async () => {
+        const [shop] = await db.select().from(schema.storeSettings);
+        expect(shop?.botPhoto).toMatch(/^1000000001:[0-9a-f]{64}$/);
+      });
+      expect(only(photos()).payload.photo).toMatchObject({ type: "static" });
+
+      delete (globalThis as Record<string, unknown>).__padarkaTelegram;
+      api.calls.length = 0;
+      server.startTelegram();
+      await vi.waitFor(() =>
+        expect(api.calls.at(-1)?.method).toBe("setMyShortDescription"),
+      );
+      await settled();
+      expect(photos()).toEqual([]);
+    }));
+
+  it("says what fits Telegram's limits", () => {
+    const { bot } = messages.telegram;
+    expect(bot.description.length).toBeLessThanOrEqual(512);
+    expect(bot.shortDescription.length).toBeLessThanOrEqual(120);
+    const notices = [bot.receipt.fileLost, bot.receipt.notNeeded];
+    for (const text of [...notices, bot.admin.strangers, bot.admin.gone]) {
+      expect(text.length).toBeLessThanOrEqual(200);
+    }
+    for (const text of [bot.receipt.placeholder, bot.admin.reasonPlaceholder]) {
+      expect(text.length).toBeLessThanOrEqual(64);
+    }
+  });
 
   it("tries again later when Telegram is away", () =>
     withCommits(async () => {

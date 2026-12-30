@@ -19,11 +19,11 @@ describe("offered pickup times", () => {
   it("start after the preparation time and stay within working hours", () => {
     const days = pickupDays(NOW, shop);
     const [monday, tuesday, thursday] = days;
-    // 10:00 now, plus an hour to prepare, plus time for the form.
+    // 10:00 now, plus two hours to prepare, plus time for the form.
     expect(monday).toMatchObject({ date: "2026-06-15", weekday: 0 });
     expect(monday?.slots[0]).toEqual({
-      time: "11:30",
-      at: "2026-06-15T06:30:00.000Z",
+      time: "12:30",
+      at: "2026-06-15T07:30:00.000Z",
     });
     expect(monday?.slots.at(-1)?.time).toBe("20:30");
     expect(tuesday?.slots[0]?.time).toBe("09:00");

@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, or } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { customers, orders } from "@/db/schema";
 import { stripControls } from "./input";
+import type { Telegram } from "./telegram-config";
 import type { TelegramUser } from "./telegram-init-data";
 import {
   customerMessage,
@@ -65,13 +66,21 @@ export async function getOrderDefaults(
   return { name: telegramName(user), phone: last?.phone ?? null };
 }
 
-/** `/start` carries at most 64 characters without dashes, so they are left out. */
+/** Follows an order without a word about paying. Dashes only take up room. */
 export const startPayload = (publicToken: string) =>
   publicToken.replaceAll("-", "");
 
-function parsePayload(payload: string): string | null {
-  const parts = /^(\w{8})(\w{4})(\w{4})(\w{4})(\w{12})$/.exec(payload);
-  return parts && /^[0-9a-f]+$/.test(payload) ? parts.slice(1).join("-") : null;
+/** The link next to the card number, to send the receipt through. */
+export const payPayload = (orderCode: string) => `pay_${orderCode}`;
+
+/** Which order a `/start` is about; null when it is about none. */
+function ordersOf(payload: string) {
+  const code = /^pay_([\w-]{1,60})$/.exec(payload)?.[1];
+  if (code) return eq(orders.orderCode, code);
+  const parts = /^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/.exec(
+    payload,
+  );
+  return parts ? eq(orders.publicToken, parts.slice(1).join("-")) : null;
 }
 
 /**
@@ -83,15 +92,15 @@ export async function linkOrder(
   db: Db,
   user: TelegramUser,
   payload: string,
-  appUrl: string | null,
+  telegram: Pick<Telegram, "appUrl" | "card">,
 ): Promise<Message | null> {
-  const publicToken = parsePayload(payload);
-  if (!publicToken) return null;
+  const wanted = ordersOf(payload);
+  if (!wanted) return null;
   const [known] = await db
     .select({ customerId: orders.customerId, owner: customers.telegramId })
     .from(orders)
     .leftJoin(customers, eq(customers.id, orders.customerId))
-    .where(eq(orders.publicToken, publicToken));
+    .where(wanted);
   // Nobody is saved who only tried.
   if (!known || (known.customerId !== null && known.owner !== user.id)) {
     return null;
@@ -105,11 +114,11 @@ export async function linkOrder(
     .set({ customerId })
     .where(
       and(
-        eq(orders.publicToken, publicToken),
+        wanted,
         or(isNull(orders.customerId), eq(orders.customerId, customerId)),
       ),
     )
     .returning({ id: orders.id });
   const linked = order && (await getMessageOrder(db, order.id));
-  return linked ? customerMessage(linked, appUrl, { linked: true }) : null;
+  return linked ? customerMessage(linked, telegram, { linked: true }) : null;
 }

@@ -61,6 +61,7 @@ async function createOrder(db: TestDb) {
         source: "web",
         customerName: "Test mijoz",
         phone: "+998000000000",
+        deliveryAddress: "Test manzil",
         pickupAt: new Date("2030-01-01T10:00:00Z"),
         total: 100_000,
         idempotencyKey: randomUUID(),
@@ -151,6 +152,31 @@ describe("catalog deletion", () => {
     }));
 });
 
+describe("receipts", () => {
+  it("allows only one that waits per order", () =>
+    withRollback(async (db) => {
+      const { id: orderId } = await createOrder(db);
+      const receipt = {
+        orderId,
+        kind: "photo",
+        isDocument: false,
+        fileId: "a",
+        fileUniqueId: "a",
+      } as const;
+      const [first] = await db
+        .insert(schema.receipts)
+        .values(receipt)
+        .returning();
+      await db.update(schema.receipts).set({ state: "rejected" });
+      await db.insert(schema.receipts).values(receipt);
+      expect(first?.state).toBe("waiting");
+      await expectConstraint(
+        db.insert(schema.receipts).values(receipt),
+        "receipts_single_waiting",
+      );
+    }));
+});
+
 describe("orders", () => {
   it("assigns consecutive numbers and distinct random tokens", () =>
     withRollback(async (db) => {
@@ -160,6 +186,9 @@ describe("orders", () => {
       expect(second.orderNumber).toBe(first.orderNumber + 1);
       expect(second.publicToken).not.toBe(first.publicToken);
       expect(first.publicToken).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4/);
+      expect(first.orderCode).toMatch(/^[0-9a-f]{32}$/);
+      expect(second.orderCode).not.toBe(first.orderCode);
+      expect(first.publicToken.replaceAll("-", "")).not.toBe(first.orderCode);
     }));
 
   it("rejects an item with quantity zero", () =>
@@ -181,25 +210,31 @@ describe("orders", () => {
 describe("payments", () => {
   it("rejects a repeated external id from the same provider", () =>
     withRollback(async (db) => {
-      const { id: orderId } = await createOrder(db);
-      const payment = { orderId, amount: 100_000, externalId: "tx-1" };
-      await db.insert(schema.payments).values([
-        { ...payment, provider: "click" },
-        // The same id from another provider is a different payment.
-        { ...payment, provider: "payme" },
-      ]);
+      const pay = async (provider: "click" | "payme") => {
+        const { id: orderId } = await createOrder(db);
+        const values = { orderId, amount: 100_000, externalId: "tx-1" };
+        await db.insert(schema.payments).values({ ...values, provider });
+      };
+      await pay("click");
+      // The same id from another provider is a different payment.
+      await pay("payme");
       await expectConstraint(
-        db.insert(schema.payments).values({ ...payment, provider: "click" }),
+        pay("click"),
         "payments_provider_external_id_unique",
       );
     }));
 
-  it("allows many in-store payments without an external id", () =>
+  it("allows one per order, and many without an external id", () =>
     withRollback(async (db) => {
-      const { id: orderId } = await createOrder(db);
-      const payment = { orderId, amount: 50_000, provider: "in_store" } as const;
-      await db.insert(schema.payments).values([payment, payment]);
+      const payment = { amount: 50_000, provider: "card_p2p" } as const;
+      const first = { ...payment, orderId: (await createOrder(db)).id };
+      const second = { ...payment, orderId: (await createOrder(db)).id };
+      await db.insert(schema.payments).values([first, second]);
       expect(await db.$count(schema.payments)).toBe(2);
+      await expectConstraint(
+        db.insert(schema.payments).values(first),
+        "payments_order_id_unique",
+      );
     }));
 
   it("refuses to delete an order that has payments", () =>

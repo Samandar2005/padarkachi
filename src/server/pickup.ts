@@ -1,7 +1,8 @@
 import type { Weekday, WorkingHours } from "@/db/schema";
 
 const HOUR = 60 * 60 * 1000;
-const MIN_AHEAD = HOUR;
+/** To see the money, prepare the gift and bring it. */
+const MIN_AHEAD = 2 * HOUR;
 const MAX_AHEAD = 30 * 24 * HOUR;
 
 const WEEKDAYS: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];

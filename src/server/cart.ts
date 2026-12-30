@@ -6,6 +6,7 @@ import {
   productImages,
   products,
   productVariants,
+  storeSettings,
 } from "@/db/schema";
 import { MAX_CART_LINES, MAX_LINE_QUANTITY } from "@/lib/cart-limits";
 import { invalidInput, rowId, type InvalidInput } from "./input";
@@ -59,6 +60,10 @@ export type Cart = {
   /** Of all lines that have a price, including those short of stock. */
   total: number;
 };
+
+/** What the customer pays now: a price agreed by phone is not a part of it. */
+export const withDelivery = (goods: number, deliveryPrice: number | null) =>
+  goods + (deliveryPrice ?? 0);
 
 /**
  * Everything that locks several variants goes by id, otherwise two
@@ -146,7 +151,13 @@ type CartImage = { path: string; alt: string };
 export type QuotedLine =
   | (Extract<CartLine, PricedItem> & { image: CartImage | null })
   | Exclude<CartLine, PricedItem>;
-export type CartQuote = { lines: QuotedLine[]; total: number };
+export type CartQuote = {
+  lines: QuotedLine[];
+  /** 0 is free; null is agreed by phone. */
+  deliveryPrice: number | null;
+  /** With the delivery. */
+  total: number;
+};
 
 async function imagesByVariant(db: Db, variantIds: number[]) {
   if (variantIds.length === 0) return new Map<number, CartImage>();
@@ -183,12 +194,17 @@ export async function quoteCart(
     db,
     priced.map((line) => line.variantId),
   );
+  const [shop] = await db
+    .select({ deliveryPrice: storeSettings.deliveryPrice })
+    .from(storeSettings);
+  const deliveryPrice = shop?.deliveryPrice ?? null;
   return ok({
     lines: lines.map((line) =>
       "unitPrice" in line
         ? { ...line, image: images.get(line.variantId) ?? null }
         : line,
     ),
-    total,
+    deliveryPrice,
+    total: withDelivery(total, deliveryPrice),
   });
 }

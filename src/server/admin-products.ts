@@ -13,6 +13,7 @@ import { firstImages, productMatches } from "./catalog";
 import {
   invalidPaths,
   isId,
+  MAX_PRICE,
   rowId,
   singleLine,
   stripControls,
@@ -26,7 +27,6 @@ import { isUploaded } from "./uploads";
 const PAGE_SIZE = 30;
 const MAX_VARIANTS = 20;
 const MAX_IMAGES = 8;
-const MAX_PRICE = 1_000_000_000;
 const MAX_STOCK = 100_000;
 
 /** A full form in Cyrillic, with every limit below used up, is about 25 KB. */

@@ -73,15 +73,15 @@ export const home = {
     list: [
       {
         name: "1. Tanlaysiz",
-        text: "Ism va telefon kifoya, ro‘yxatdan o‘tish shart emas.",
+        text: "Ism, telefon va manzil kifoya, ro‘yxatdan o‘tish shart emas.",
       },
       {
-        name: "2. Vaqt belgilaysiz",
-        text: "Do‘konga keladigan kun va soatni o‘zingiz tanlaysiz.",
+        name: "2. To‘laysiz",
+        text: "Pulni kartaga o‘tkazib, chekni Telegram botga yuborasiz.",
       },
       {
-        name: "3. Olib ketasiz",
-        text: "Sovg‘a tayyor turadi, to‘lov ham do‘konda.",
+        name: "3. Kutib olasiz",
+        text: "Kuryer sovg‘ani siz tanlagan kun va soatda olib boradi.",
       },
     ],
   },

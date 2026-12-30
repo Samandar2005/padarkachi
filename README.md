@@ -2,7 +2,7 @@
 
 Sovg'alar do'koni uchun sayt, Telegram Mini App va admin panel. Umumiy reja: [PLAN.md](PLAN.md).
 
-Hozir 6-bosqich tayyor: poydevor, asosiy mantiq, dizayn tizimi ([design/DIZAYN.md](design/DIZAYN.md)), mijozlar sayti, admin panel, Telegram bot va Mini App.
+Hozir 6-bosqich tayyor: poydevor, asosiy mantiq, dizayn tizimi ([design/DIZAYN.md](design/DIZAYN.md)), mijozlar sayti, admin panel, Telegram bot va Mini App, karta to'lovi va kuryer.
 
 ## Talablar
 

@@ -1,6 +1,6 @@
 # PADARKA UZ: butun loyiha bitta faylda
 
-Holat sanasi: 2026-12-30. **1–6-bosqichlar tayyor. Navbatdagisi egasining tasdig'idan keyin.**
+Holat sanasi: 2026-12-30. **1–6-bosqichlar, karta to'lovi va kuryer tayyor. Navbatdagisi egasining tasdig'idan keyin.**
 
 Bu fayl yangi chat (yoki yangi dasturchi) ishni to'xtagan joydan davom ettirishi uchun yozilgan. Batafsil manbalar: reja [PLAN.md](PLAN.md), dizayn qoidalari [design/DIZAYN.md](design/DIZAYN.md), buyruqlar va API [README.md](README.md). Farq chiqsa, o'sha fayllar va kodning o'zi to'g'ri hisoblanadi.
 
@@ -27,9 +27,9 @@ Toshkentdagi PADARKA UZ sovg'alar do'koni ([Instagram](https://www.instagram.com
 | Mahsulotlar | Egasining so'ziga ko'ra hammasi original. Nusxalar katalogga kirmaydi, "Originaliga 1:1 sifat" iborasi ishlatilmaydi |
 | Katalog | Egasi admin paneldan o'zi kiritadi |
 | Buyurtma | Savat orqali, ro'yxatdan o'tmasdan |
-| To'lov | Do'konda, olib ketishda. Click/Payme keyin |
-| Yetkazish | Yo'q, faqat do'kondan olib ketish |
-| Tasdiq | Do'kon telefon qilib tasdiqlagandan keyin sovg'a tayyorlanadi |
+| To'lov | Kartaga o'tkazma, chekni admin tasdiqlaydi. Click/Payme keyin |
+| Yetkazish | Kuryer orqali, to'lov tasdiqlangach. Olib ketish yo'q |
+| Tasdiq | Admin chekni tasdiqlagandan keyin sovg'a tayyorlanadi |
 | Telegram | Mini App do'kon va buyurtma xabarlari |
 | Boshqaruv | Web admin panel, 1–3 admin |
 | Til | Avval o'zbek (lotin), rus va boshqalar oxirida |
@@ -39,7 +39,7 @@ Toshkentdagi PADARKA UZ sovg'alar do'koni ([Instagram](https://www.instagram.com
 | Manzil | Do'kon egasining iltimosi bilan saytdan olib tashlangan (2026-12-30). Bazadagi `address` ustuni qolgan, lekin hech qayerda ko'rsatilmaydi |
 | Domen, server | Domen yo'q. Ko'rsatish uchun vaqtinchalik Azure server bor |
 
-1-versiyaga kirmaydi: Click/Payme, kuryer, boshqa tillar, bonus dasturi, promokod.
+1-versiyaga kirmaydi: Click/Payme, boshqa tillar, bonus dasturi, promokod.
 
 ## 4. Bosqichlar
 
@@ -69,7 +69,7 @@ Tekshiruv: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Bir
 
 - 3000-port band bo'lsa, oldingi chatdan qolgan dev server ishlab turgan bo'lishi mumkin.
 - Testlar `padarka_test` bazasini har safar noldan quradi, shuning uchun bir vaqtda bitta `npm test` ishlaydi.
-- Oxirgi natija: 421 ta testning hammasi o'tgan, typecheck, lint va build toza.
+- Oxirgi natija: 544 ta testning hammasi o'tgan, typecheck, lint va build toza.
 
 ## 6. Nima qurilgan
 
@@ -121,10 +121,10 @@ Narx butun so'mda.
 
 ### Asosiy qoidalar (kodda bor, buzilmasin)
 
-- Buyurtma holati: `new → confirmed → ready → picked_up`, oxirgisigacha istalgan paytda `cancelled`. Bekor qilishda sabab shart va qoldiq qaytadi. `picked_up` bo'lganda do'kondagi to'lov yozuvi ochiladi.
+- Buyurtma holati va to'lov: "Karta to'lovi, chek va kuryer" bo'limiga qarang. Bekor qilishda sabab shart va qoldiq qaytadi.
 - Buyurtma yaratish bitta tranzaksiyada: qulflar tartibi kalit → telefon → variantlar (id bo'yicha). Bir `idempotencyKey` ikkinchi buyurtma ochmaydi.
 - Bir raqamda ko'pi bilan 3 ta tasdiqlanmagan buyurtma. Savatda 20 qator, har birida 20 dona, tabrik 300 belgi.
-- Olib ketish: serverda kamida 1 soatdan keyin, ko'pi bilan 30 kun ichida, ish vaqtida. Forma 14 kunni yarim soatlik oraliqda taklif qiladi.
+- Yetkazish vaqti (`pickup_at`): serverda kamida 2 soatdan keyin, ko'pi bilan 30 kun ichida, ish vaqtida. Forma 14 kunni yarim soatlik oraliqda taklif qiladi.
 - Narx, nom va qoldiq doim serverdan olinadi. Brauzerda faqat id, son va tabrik matni saqlanadi (`padarka.cart.v1`).
 - To'plamda ko'pi bilan 6 ta narsa, tabrik 90 belgi. Quti narxi birinchi narsa bilan qo'shiladi, quti ro'yxatlarda ko'rinmaydi, qoldig'i tugasa to'plam qutisiz beriladi.
 - Buyurtma havolasi mijoz ismi, telefoni, izohi, tabrigi va bekor qilish sababini ko'rsatmaydi.
@@ -197,6 +197,19 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 - Bekor qilish sababi mijozga yuborilmaydi. Buyurtma ma'lumoti faqat o'z mijoziga va adminlar guruhiga boradi.
 - Sinov: `npx tsx scripts/fake-telegram.ts` soxta Telegram ochadi, tartibi fayl boshida.
 
+### Karta to'lovi, chek va kuryer (tayyor)
+
+- Yo'l: buyurtma → mijoz kartaga pul o'tkazadi → chekni (rasm yoki PDF) botga yuboradi → admin tasdiqlaydi yoki sababi bilan rad etadi → Tayyorlanmoqda → Kuryer yo'lda → Yetkazildi. Do'kondan olib ketish yo'q.
+- Buyurtma holati: `new → confirmed → on_the_way → delivered`, `cancelled`. `new → confirmed` **faqat** to'lovni tasdiqlash bilan bo'ladi, bitta tranzaksiyada.
+- To'lov `payments` da: `pending`, `waiting_approval`, `paid`, `refund_due`, `refunded`. To'langan buyurtma bekor qilinsa, `refund_due`: pulni do'kon qo'lda qaytaradi.
+- Qaror buyurtma qatori qulfi ostida olinadi: ikki marta bosish, ikki admin, chat va panel birga ham bitta qaror beradi.
+- 2 soatda chek kelmasa, buyurtma o'zi bekor bo'ladi va qoldiq qaytadi. Chek tekshirilayotganda bekor bo'lmaydi.
+- Chek fayli bizda saqlanmaydi, faqat Telegram raqami. Panel uni `/api/admin/receipts/[id]/file` orqali ko'rsatadi, faqat adminga.
+- Karta `.env` da: `PAYMENT_CARD_NUMBER`, `PAYMENT_CARD_HOLDER`. Yozilmasa, sahifa "do'kon qo'ng'iroq qiladi" deydi.
+- Yetkazish narxi admin panel sozlamalarida: bo'sh = telefonda kelishiladi, 0 = bepul, son = jamiga qo'shiladi.
+- **Admin Telegram'da:** panelda Sozlamalar → "Mening Telegramim" orqali bir martalik havola bilan ulanadi. Cheklar shaxsiy chatiga ✅/❌ tugmalari bilan keladi, `/tolovlar` navbatni ko'rsatadi, menyu tugmasi boshqaruvni ochadi (`/admin/telegram`). Guruh shart emas.
+- Bot bannerlari: `public/bot`, manbasi `design/bot/banner.html`, yig'ish: `node design/bot/yigish.mjs`.
+
 ## 10. Keyingi bosqichlar uchun eslatmalar
 
 **7-bosqich:** `/api/orders/%E0%A4%A` kabi buzuq manzil 404 o'rniga 500 qaytaradi.
@@ -210,7 +223,6 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 
 - Mahsulot, surat, narx va telefon namuna. Suratlarni sun'iy intellekt chizgan, haqiqiy mahsulot o'rnida ishlatilmaydi.
 - Bitta buyurtmada bitta tabriknoma: ikki to'plam yig'ilsa, tabriklar bitta matnga qo'shiladi.
-- Saytda manzil yo'q, mijoz esa do'konga kelishi kerak: manzilni do'kon telefonda aytadi.
 - iPhone HEIC surati qabul qilinmaydi (telefon odatda o'zi JPG qilib beradi). Admin panel haqiqiy telefon suratlari bilan sinalmagan.
 - Admin formasi saqlanmagan o'zgarishda ogohlantiradi, faqat brauzerning "Orqaga" tugmasida emas.
 - Bot va Mini App haqiqiy Telegram'da (Web versiyasi, @padarkaUzbot) sinalgan: buyurtma, to'rt xil xabar, saytdagi buyurtmani ulash. Telefondagi ilovada hali sinalmagan. Buyurtmalar guruhi egasining xohishi bilan hozircha ulanmagan.

@@ -52,6 +52,17 @@ const envFields = z.object({
       .url({ protocol: /^http$/, hostname: LOOPBACK })
       .transform((value) => new URL(value).origin),
   ),
+  /**
+   * The shop's card that customers pay to. Without it the shop arranges the
+   * payment by phone. Only the form is checked; whose it is, nobody can tell.
+   */
+  PAYMENT_CARD_NUMBER: optional(
+    z
+      .string()
+      .transform((value) => value.replace(/\s/g, ""))
+      .pipe(z.string().regex(/^\d{16}$/, "Must have 16 digits")),
+  ),
+  PAYMENT_CARD_HOLDER: optional(z.string().max(60)),
 });
 
 const envSchema = envFields.refine(

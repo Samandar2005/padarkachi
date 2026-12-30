@@ -1,13 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, gt, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
-import { admins, adminSessions } from "@/db/schema";
+import { adminLinkCodes, admins, adminSessions } from "@/db/schema";
 import { invalidInput, singleLine, type InvalidInput } from "./input";
 import type { LoginThrottle } from "./login-throttle";
 import { hashPassword, UNUSABLE_HASH, verifyPassword } from "./password";
 import type { RateLimited } from "./rate-limit";
 import { fail, ok, type Result } from "./result";
+import type { TelegramUser } from "./telegram-init-data";
 
 const SESSION_LIFETIME = 7 * 24 * 60 * 60 * 1000;
 export const MIN_PASSWORD_LENGTH = 10;
@@ -58,10 +59,7 @@ export async function logIn(
   );
   if (!found || !matches) return fail({ code: "invalid_credentials" });
 
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(now.getTime() + SESSION_LIFETIME);
-
-  const admin = await db.transaction(async (tx) => {
+  const session = await db.transaction(async (tx) => {
     // Checking the password took a while. The lock and the repeated condition
     // keep a password reset in that time from leaving a session behind.
     const [current] = await tx
@@ -75,17 +73,49 @@ export async function logIn(
         ),
       )
       .for("share");
-    if (!current) return null;
-    await tx.delete(adminSessions).where(lte(adminSessions.expiresAt, now));
-    await tx
-      .insert(adminSessions)
-      .values({ adminId: current.id, tokenHash: hashToken(token), expiresAt });
-    return current;
+    return current ? openSession(tx, current, null, now) : null;
   });
-  if (!admin) return fail({ code: "invalid_credentials" });
+  if (!session) return fail({ code: "invalid_credentials" });
 
   attempt.succeeded();
-  return ok({ admin, token, expiresAt });
+  return ok(session);
+}
+
+/** The caller holds a lock on the admin and has checked who is asking. */
+async function openSession(
+  tx: Db,
+  admin: Admin,
+  telegramId: number | null,
+  now: Date,
+): Promise<Session> {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(now.getTime() + SESSION_LIFETIME);
+  await tx.delete(adminSessions).where(lte(adminSessions.expiresAt, now));
+  await tx.insert(adminSessions).values({
+    adminId: admin.id,
+    tokenHash: hashToken(token),
+    telegramId,
+    expiresAt,
+  });
+  return { admin, token, expiresAt };
+}
+
+/** For an account that Telegram has vouched for, see `verifyInitData`. */
+export async function logInWithTelegram(
+  db: Db,
+  user: TelegramUser,
+  now = new Date(),
+): Promise<Result<Session, { code: "not_an_admin" }>> {
+  return db.transaction(async (tx) => {
+    const [admin] = await tx
+      .select(publicColumns)
+      .from(admins)
+      .where(and(eq(admins.telegramId, user.id), eq(admins.isActive, true)))
+      .for("share");
+    return admin
+      ? ok(await openSession(tx, admin, user.id, now))
+      : fail({ code: "not_an_admin" });
+  });
 }
 
 /** Looks the admin up every time, so disabling one takes effect at once. */
@@ -103,6 +133,11 @@ export async function getSessionAdmin(
         eq(adminSessions.tokenHash, hashToken(token)),
         gt(adminSessions.expiresAt, now),
         eq(admins.isActive, true),
+        // One from Telegram ends when the account is disconnected.
+        or(
+          isNull(adminSessions.telegramId),
+          eq(adminSessions.telegramId, admins.telegramId),
+        ),
       ),
     );
   return admin ?? null;
@@ -127,7 +162,8 @@ export type SavedAdmin = { login: string; created: boolean; isActive: boolean };
 
 /**
  * Creates an admin. If the login is taken, sets its name and password instead
- * and ends all of its sessions; a disabled admin stays disabled.
+ * and shuts out whoever got in before: all sessions end and the Telegram
+ * account is disconnected. A disabled admin stays disabled.
  */
 export async function saveAdmin(
   db: Db,
@@ -148,13 +184,16 @@ export async function saveAdmin(
 
     const [updated] = await tx
       .update(admins)
-      .set({ name, passwordHash })
+      .set({ name, passwordHash, telegramId: null, telegramUsername: null })
       .where(eq(admins.login, login))
       .returning({ id: admins.id, isActive: admins.isActive });
     if (!updated) throw new Error("The admin was not saved");
     await tx
       .delete(adminSessions)
       .where(eq(adminSessions.adminId, updated.id));
+    await tx
+      .delete(adminLinkCodes)
+      .where(eq(adminLinkCodes.adminId, updated.id));
     return ok({ login, created: false, isActive: updated.isActive });
   });
 }

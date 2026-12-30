@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import { createOrder, type CreatedOrder } from "@/server/orders";
+import { decidePayment } from "@/server/payments";
 import type { TestDb } from "./test-db";
 
 /** Monday, 15 June 2026, 10:00 in Tashkent. */
@@ -96,6 +97,7 @@ export function orderInput(variantId: number, overrides: object = {}) {
     idempotencyKey: randomUUID(),
     name: "Test mijoz",
     phone: `+998${++lastPhone}`,
+    deliveryAddress: "Chilonzor 5, 12-uy, 34-xonadon",
     pickupAt: "2026-06-15T12:00:00Z",
     items: [{ variantId, quantity: 1 }],
     total: 100_000,
@@ -117,4 +119,15 @@ export async function placeOrder(
       .where(eq(schema.orders.publicToken, result.value.publicToken)),
   );
   return { ...result.value, id };
+}
+
+/** The money has been seen on the card: the only way to a confirmed order. */
+export async function approve(
+  db: TestDb,
+  orderId: number,
+  adminId: number,
+): Promise<void> {
+  const decision = { action: "approve", receiptId: null };
+  const result = await decidePayment(db, { orderId, adminId }, decision, NOW);
+  if (!result.ok) throw new Error(`Not approved: ${result.error.code}`);
 }

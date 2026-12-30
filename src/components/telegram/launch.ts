@@ -48,7 +48,7 @@ export function readInitData(initData: string): Launch | null {
  * browser it must have no effect, or the visitor's order would go to the
  * account of whoever sent the link.
  */
-function isInsideTelegram(): boolean {
+function isInsideTelegram(): boolean | "moved" {
   const { external } = window as { external?: object };
   if ("TelegramWebviewProxy" in window) return true;
   if (external && "notify" in external) return true;
@@ -56,15 +56,19 @@ function isInsideTelegram(): boolean {
   // Telegram Web shows the shop in a frame.
   const outer = location.ancestorOrigins?.[0] ?? document.referrer;
   if (!URL.canParse(outer)) return true;
+  // Browsers without `ancestorOrigins` name our own page after a full load.
+  if (new URL(outer).origin === location.origin) return "moved";
   return /^(?:(?:.+\.)?telegram\.org|localhost|127\.0\.0\.1)$/.test(
     new URL(outer).hostname,
   );
 }
 
 function detect(): Launch | null {
-  if (typeof window === "undefined" || !isInsideTelegram()) return null;
+  const inside = typeof window !== "undefined" && isInsideTelegram();
+  if (!inside) return null;
   const { hash } = window.location;
-  const launch = parseLaunch(hash);
+  // Then only what an earlier page of this visit has accepted counts.
+  const launch = inside === "moved" ? null : parseLaunch(hash);
   try {
     if (!launch) return readInitData(sessionStorage.getItem(KEY) ?? "");
     sessionStorage.setItem(KEY, launch.initData);

@@ -2,8 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import { changeOrderStatus, createOrder } from "@/server/orders";
-import { telegramApi } from "@/server/telegram-api";
-import { messageOptions } from "@/server/telegram-bot";
+import { decidePayment } from "@/server/payments";
 import type { Telegram } from "@/server/telegram-config";
 import {
   getOrderDefaults,
@@ -17,6 +16,7 @@ import {
   sendDueMessages,
   type Sender,
 } from "@/server/telegram-outbox";
+import { createSender } from "@/server/telegram-send";
 import {
   adminMessage,
   customerMessage,
@@ -40,6 +40,11 @@ import {
 } from "./fixtures";
 import { withCommits, withRollback, type TestDb } from "./test-db";
 
+// Whatever the real pictures are, and whether they are there.
+vi.mock("@/server/telegram-pictures", () => ({
+  readPicture: async () => Buffer.from("picture"),
+}));
+
 const AZIZA = { id: 777, first_name: "Aziza", username: "aziza" };
 const BOBUR = { id: 888, first_name: "Bobur" };
 const MINUTE = 60_000;
@@ -51,15 +56,7 @@ let telegram: Telegram;
 let sender: Sender;
 let log: ReturnType<typeof vi.spyOn>;
 
-function newSender(): Sender {
-  const client = telegramApi(telegram);
-  return {
-    telegram,
-    movedGroup: null,
-    send: (chatId, { html, button }) =>
-      client.sendMessage(chatId, html, messageOptions(button)),
-  };
-}
+const newSender = () => createSender(telegram);
 
 beforeEach(async () => {
   react = () => null;
@@ -69,6 +66,7 @@ beforeEach(async () => {
     adminChatId: FAKE_GROUP,
     appUrl: "https://shop.test",
     apiRoot: api.root,
+    card: { number: "8600123412341234", holder: "SOTUVCHI <ISMI>" },
   };
   sender = newSender();
   log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -110,10 +108,19 @@ let admins = 0;
 async function moveTo(
   db: TestDb,
   orderId: number,
-  to: "confirmed" | "ready" | "picked_up" | "cancelled",
+  to: "confirmed" | "on_the_way" | "delivered" | "cancelled",
   now = NOW,
 ) {
   const { id: adminId } = await addAdmin(db, `admin-${++admins}`);
+  if (to === "confirmed") {
+    const ids = { orderId, adminId };
+    const decision = { action: "approve", receiptId: null };
+    expect(await decidePayment(db, ids, decision, now, telegram)).toEqual({
+      ok: true,
+      value: { payment: "paid" },
+    });
+    return;
+  }
   const change =
     to === "cancelled"
       ? { orderId, adminId, to, reason: "Ichki sabab" }
@@ -146,13 +153,14 @@ describe("queueing", () => {
         { kind: "admin_new_order", status: "pending" },
       ]);
       await moveTo(db, id, "confirmed");
-      await moveTo(db, id, "ready");
-      await moveTo(db, id, "picked_up");
+      await moveTo(db, id, "on_the_way");
+      await moveTo(db, id, "delivered");
       expect((await rows(db)).map(({ kind }) => kind)).toEqual([
         "order_created",
         "admin_new_order",
         "order_confirmed",
-        "order_ready",
+        "order_on_the_way",
+        "order_delivered",
       ]);
     }));
 
@@ -198,9 +206,10 @@ describe("queueing", () => {
         await expect(place(db)).rejects.toThrow();
         const { id: adminId } = await addAdmin(db);
         await expect(
-          changeOrderStatus(
+          decidePayment(
             db,
-            { orderId: id, adminId, to: "confirmed" },
+            { orderId: id, adminId },
+            { action: "approve", receiptId: null },
             NOW,
             telegram,
           ),
@@ -209,6 +218,9 @@ describe("queueing", () => {
         await db.execute(sql`drop function fail_messages cascade`);
       }
       expect(only(await db.select().from(schema.orders)).status).toBe("new");
+      expect(only(await db.select().from(schema.payments)).status).toBe(
+        "pending",
+      );
       expect(await rows(db)).toEqual([]);
     }));
 });
@@ -227,6 +239,7 @@ describe("sending", () => {
         text: expect.stringContaining(String(orderNumber)),
         reply_markup: {
           inline_keyboard: [
+            [{ copy_text: { text: "8600123412341234" } }],
             [
               {
                 web_app: { url: `https://shop.test/buyurtma/${publicToken}` },
@@ -403,7 +416,7 @@ describe("trouble with Telegram", () => {
       react = () => ({ error_code: 403, description: "Forbidden" });
       await moveTo(db, id, "confirmed");
       await sendAt(db, 62);
-      await moveTo(db, id, "ready", after(62));
+      await moveTo(db, id, "on_the_way", after(62));
       react = () => null;
       await retryBlocked(db, AZIZA.id, after(63));
       await sendAt(db, 63);
@@ -411,7 +424,7 @@ describe("trouble with Telegram", () => {
         { status: "sent" },
         { status: "sent" },
         { kind: "order_confirmed", status: "skipped" },
-        { kind: "order_ready", status: "sent" },
+        { kind: "order_on_the_way", status: "sent" },
       ]);
     }));
 
@@ -474,7 +487,7 @@ describe("trouble with Telegram", () => {
       await sendAt(db, 1);
       const logged = JSON.stringify(log.mock.calls);
       expect(logged).toContain("answered 400");
-      expect(logged).toContain("sendMessage");
+      expect(logged).toContain("sendPhoto");
       expect(logged).not.toContain(publicToken);
     }));
 });
@@ -498,7 +511,9 @@ describe("texts", () => {
         cardText: "Opam</b><i>",
         items: [{ variantId: only(variants).id, quantity: 1 }],
       });
-      const { html } = adminMessage(await load(db, id), null);
+      const { html } = adminMessage(await load(db, id), telegram, {
+        toGroup: true,
+      });
       expect(html).toContain("&lt;a href='x'&gt;Ali&lt;/a&gt;");
       expect(html).toContain("1 &lt; 2 &amp; 3 &gt; 2");
       expect(html).toContain("Opam&lt;/b&gt;&lt;i&gt;");
@@ -527,7 +542,9 @@ describe("texts", () => {
         })),
         total: 2_000_000,
       });
-      const { html } = adminMessage(await load(db, id), null);
+      const { html } = adminMessage(await load(db, id), telegram, {
+        toGroup: true,
+      });
       expect(visibleLength(html)).toBeLessThanOrEqual(4096);
       expect(html).toMatch(/yana \d+ xil mahsulot/);
       // What matters most is complete.
@@ -540,16 +557,22 @@ describe("texts", () => {
     withRollback(async (db) => {
       const { id, input } = await place(db, AZIZA, { note: "Izoh matni" });
       await moveTo(db, id, "cancelled");
-      const { html, button } = customerMessage(await load(db, id), null);
-      expect(html).not.toMatch(/Ichki sabab|Izoh matni/);
-      expect(html).not.toContain(input.phone);
-      expect(button).toBeNull();
+      const order = await load(db, id);
+      for (const status of schema.orderStatus.enumValues) {
+        const { html, buttons } = customerMessage(
+          { ...order, status },
+          { appUrl: null, card: null },
+        );
+        expect(html).not.toMatch(/Ichki sabab|Izoh matni|Chilonzor/);
+        expect(html).not.toContain(input.phone);
+        expect(buttons).toEqual([]);
+      }
     }));
 });
 
 describe("connecting an order", () => {
   const link = (db: TestDb, user: typeof AZIZA | typeof BOBUR, token: string) =>
-    linkOrder(db, user, token, telegram.appUrl);
+    linkOrder(db, user, token, telegram);
 
   it("connects a site order once and answers with its present status", () =>
     withRollback(async (db) => {
@@ -561,13 +584,15 @@ describe("connecting an order", () => {
       const answer = await link(db, AZIZA, payload);
       expect(answer?.html).toContain(String(orderNumber));
       expect(answer?.html).toContain("tasdiqlandi");
-      expect(answer?.button?.url).toContain(publicToken);
+      expect(JSON.stringify(answer?.buttons)).toContain(publicToken);
       // No old messages, only the ones from now on.
       expect((await rows(db)).map(({ kind }) => kind)).toEqual([
         "admin_new_order",
       ]);
-      await moveTo(db, id, "ready");
-      expect((await rows(db)).at(-1)).toMatchObject({ kind: "order_ready" });
+      await moveTo(db, id, "on_the_way");
+      expect((await rows(db)).at(-1)).toMatchObject({
+        kind: "order_on_the_way",
+      });
 
       expect(await link(db, AZIZA, payload)).not.toBeNull();
       expect(await link(db, BOBUR, payload)).toBeNull();
@@ -582,6 +607,11 @@ describe("connecting an order", () => {
     "z".repeat(32),
     "' or 1=1",
     "0".repeat(64),
+    "pay_",
+    "pay_x",
+    `pay_${"0".repeat(32)}`,
+    `pay_${"x".repeat(100)}`,
+    "pay_' or 1=1",
   ])("knows no order for %j and saves nobody", (payload) =>
     withRollback(async (db) => {
       expect(await link(db, AZIZA, payload)).toBeNull();
@@ -600,7 +630,8 @@ describe("connecting an order", () => {
   it("loses no message when the status changes at the same moment", () =>
     withCommits(async (db) => {
       for (let round = 0; round < 10; round++) {
-        await db.execute(sql`truncate orders cascade`);
+        await db.delete(schema.payments);
+        await db.delete(schema.orders);
         const { id, publicToken } = await place(db, null);
         const [answer] = await Promise.all([
           link(db, AZIZA, startPayload(publicToken)),
@@ -673,5 +704,5 @@ describe("customers", () => {
     }));
 
   const link = (db: TestDb, token: string) =>
-    linkOrder(db, AZIZA, startPayload(token), null);
+    linkOrder(db, AZIZA, startPayload(token), telegram);
 });

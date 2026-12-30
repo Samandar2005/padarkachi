@@ -100,14 +100,24 @@ export const uz = {
     idempotency_key_reused:
       "Bu buyurtma avval boshqa ma’lumot bilan yuborilgan. Sahifani yangilang.",
     too_many_new_orders:
-      "Bu raqamda tasdiqlanmagan buyurtmalar ko‘p. Avval ular tasdiqlanishini kuting.",
+      "Bu raqamda to‘lovi tasdiqlanmagan buyurtmalar ko‘p. Avval ularning to‘lovini yakunlang.",
     telegram_login_failed:
       "Telegram sizni tasdiqlamadi. Do‘konni yopib, botdan qayta oching: savatingiz joyida qoladi.",
-    pickup_too_soon: "Olib ketish vaqti kamida 1 soatdan keyin bo‘lishi kerak.",
-    pickup_too_late: "Olib ketish vaqti ko‘pi bilan 30 kun ichida bo‘lishi kerak.",
+    pickup_too_soon: "Yetkazish vaqti kamida 2 soatdan keyin bo‘lishi kerak.",
+    pickup_too_late: "Yetkazish vaqti ko‘pi bilan 30 kun ichida bo‘lishi kerak.",
     shop_closed: "Tanlangan vaqtda do‘kon yopiq. Boshqa vaqtni tanlang.",
     invalid_cancel_reason: "Bekor qilish sababini yozing (300 belgigacha).",
     invalid_transition: "Buyurtmani bu holatga o‘tkazib bo‘lmaydi.",
+    // Payments
+    payment_required:
+      "Yangi buyurtma faqat to‘lovi tasdiqlangach tayyorlanadi. Avval to‘lovni tasdiqlang.",
+    invalid_reject_reason: "Rad etish sababini yozing (300 belgigacha).",
+    payment_already_decided:
+      "Bu to‘lov haqida qaror qabul qilib bo‘lingan. Sahifani yangilang.",
+    receipt_changed: "Mijoz yangi chek yubordi. Sahifani yangilab, shunisini tekshiring.",
+    receipt_not_found: "Chek topilmadi.",
+    receipt_unavailable:
+      "Chekni Telegram’dan olib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.",
     // Admin panel
     product_not_found: "Mahsulot topilmadi. Ro‘yxatni yangilang.",
     product_changed:
@@ -130,6 +140,9 @@ export const uz = {
     // Admin login
     invalid_credentials: "Login yoki parol noto‘g‘ri.",
     unauthorized: "Avval tizimga kiring.",
+    telegram_off: "Telegram bot hozir ishlamayapti. Birozdan keyin urinib ko‘ring.",
+    not_an_admin:
+      "Bu Telegram hisobi hech bir adminga ulanmagan. Uni admin paneldagi Sozlamalar sahifasida ulang.",
   },
 };
 

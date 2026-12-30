@@ -1,12 +1,16 @@
 import { MAX_CARD_TEXT } from "@/lib/cart-limits";
+import { formatPrice } from "@/lib/format";
 import { messages } from "@/messages";
 import type { CartItem, LineProblem, QuotedLine } from "@/server/cart";
-import type { CreateOrderError } from "@/server/orders";
+import type { CreateOrderError, OrderStatus } from "@/server/orders";
+import type { PaymentState } from "@/server/admin-types";
 
 // Everything about ordering that needs neither React nor the browser.
 
 export const MAX_NAME = 60;
 export const MAX_NOTE = 500;
+export const MIN_ADDRESS = 5;
+export const MAX_ADDRESS = 300;
 
 const text = messages.cart;
 
@@ -18,6 +22,13 @@ export function readName(input: string): string | null {
   return name.length >= 2 && name.length <= MAX_NAME ? name : null;
 }
 
+/** A few lines, with neither gaps nor empty ones between them. */
+const readAddress = (input: string): string =>
+  input
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n[ \n]*/g, "\n")
+    .trim();
+
 /** `90 123-45-67`, `8 (90) 123 45 67` and the like become `+998901234567`. */
 export function readPhone(input: string): string | null {
   const compact = input.replace(/[\s().\-\u2010-\u2015\u2212]/g, "");
@@ -25,15 +36,29 @@ export function readPhone(input: string): string | null {
   return match ? `+998${match[1]}` : null;
 }
 
-export type Field = "name" | "phone" | "pickupAt" | "cardText" | "note";
+export type Field =
+  | "name"
+  | "phone"
+  | "deliveryAddress"
+  | "pickupAt"
+  | "cardText"
+  | "note";
 export type FieldErrors = Partial<Record<Field, string>>;
 
 /** From top to bottom, the order in which wrong fields get the focus. */
-export const FIELDS: Field[] = ["name", "phone", "pickupAt", "cardText", "note"];
+export const FIELDS: Field[] = [
+  "name",
+  "phone",
+  "deliveryAddress",
+  "pickupAt",
+  "cardText",
+  "note",
+];
 
 export const FIELD_ERRORS: Record<Field, string> = {
   name: text.nameWrong,
   phone: text.phoneWrong,
+  deliveryAddress: text.addressWrong(MIN_ADDRESS, MAX_ADDRESS),
   pickupAt: text.timeWrong,
   cardText: text.textWrong(MAX_CARD_TEXT),
   note: text.textWrong(MAX_NOTE),
@@ -47,11 +72,15 @@ export function readForm(
 ): { ok: true; value: FormInput } | { ok: false; fields: Field[] } {
   const name = readName(input.name);
   const phone = readPhone(input.phone);
+  const deliveryAddress = readAddress(input.deliveryAddress);
   const cardText = input.cardText.trim();
   const note = input.note.trim();
   const wrong: Record<Field, boolean> = {
     name: name === null,
     phone: phone === null,
+    deliveryAddress:
+      deliveryAddress.length < MIN_ADDRESS ||
+      deliveryAddress.length > MAX_ADDRESS,
     pickupAt: input.pickupAt === "",
     cardText: cardText.length > MAX_CARD_TEXT,
     note: note.length > MAX_NOTE,
@@ -61,7 +90,14 @@ export function readForm(
   }
   return {
     ok: true,
-    value: { name, phone, pickupAt: input.pickupAt, cardText, note },
+    value: {
+      name,
+      phone,
+      deliveryAddress,
+      pickupAt: input.pickupAt,
+      cardText,
+      note,
+    },
   };
 }
 
@@ -131,6 +167,7 @@ export function parseDraft(json: string | null): Draft {
   return {
     name: read("name"),
     phone: read("phone"),
+    deliveryAddress: read("deliveryAddress"),
     pickupAt: read("pickupAt"),
     note: read("note"),
   };
@@ -220,6 +257,59 @@ export function withProblems(
     }
     return { ...line, problem };
   });
+}
+
+/* Delivery and payment */
+
+/** What the courier costs; null is agreed by phone. */
+export const deliveryLabel = (price: number | null): string =>
+  price === null
+    ? text.deliveryByPhone
+    : price === 0
+      ? text.deliveryFree
+      : formatPrice(price);
+
+/** "8600123412341234" becomes "8600 1234 1234 1234". */
+export const groupCard = (number: string): string =>
+  number.replace(/\D/g, "").replace(/(.{4})(?=.)/g, "$1 ");
+
+/** What of an order can change while its page is open. */
+export type Followed = {
+  status: OrderStatus;
+  payment: PaymentState;
+  rejectReason: string | null;
+  /** A date on the page, its text in the answer of the API. */
+  payBefore: Date | string | null;
+  telegram: boolean;
+};
+
+/** Two equal keys show the same page. */
+export const followKey = (order: Followed): string =>
+  JSON.stringify([
+    order.status,
+    order.payment,
+    order.rejectReason,
+    order.payBefore && new Date(order.payBefore).toISOString(),
+    order.telegram,
+  ]);
+
+const SECOND = 1000;
+const SLOWEST = 60 * SECOND;
+
+/**
+ * How long to wait before asking about the order again; null when nothing can
+ * change any more. After each failure the pause doubles.
+ */
+export function followPause(
+  { status, payment }: Pick<Followed, "status" | "payment">,
+  failures: number,
+): number | null {
+  const over = status === "delivered" || status === "cancelled";
+  if (over && payment !== "refund_due") return null;
+  const paying =
+    status === "new" &&
+    (payment === "pending" || payment === "waiting_approval");
+  return Math.min((paying ? 5 : 30) * SECOND * 2 ** failures, SLOWEST);
 }
 
 /* Days, as the shop's calendar has them. */

@@ -30,7 +30,9 @@ import { CheckoutWait } from "./checkout-wait";
 import {
   attemptFor,
   dayLabel,
+  deliveryLabel,
   FIELD_ERRORS,
+  MAX_ADDRESS,
   MAX_NAME,
   MAX_NOTE,
   NEXT_STEP,
@@ -294,7 +296,12 @@ function CheckoutForm({ days, today, shopPhone, telegram }: Props) {
     // The waiting state is on screen before the cart becomes empty.
     if (visible.current) flushSync(() => setLeaving(true));
     keepAttempt(null);
-    setDraft((current) => ({ ...current, pickupAt: "", note: "" }));
+    setDraft((current) => ({
+      ...current,
+      deliveryAddress: "",
+      pickupAt: "",
+      note: "",
+    }));
     // Only what was ordered: another tab may have added something meanwhile.
     for (const { variantId } of content.items) setQuantity(variantId, 0);
     setCardText("");
@@ -444,10 +451,21 @@ function CheckoutForm({ days, today, shopPhone, telegram }: Props) {
               </div>
             </div>
           ) : (
-            <div className="total">
-              <span>{text.total}</span>
-              <span className="sum">{sum}</span>
-            </div>
+            <>
+              <div className={styles.delivery}>
+                <span>{text.delivery}</span>
+                <span className={quote?.deliveryPrice ? "price" : undefined}>
+                  {quote ? deliveryLabel(quote.deliveryPrice) : "…"}
+                </span>
+              </div>
+              {quote?.deliveryPrice === null && (
+                <p className="help">{text.deliveryByPhoneHelp}</p>
+              )}
+              <div className="total">
+                <span>{text.total}</span>
+                <span className="sum">{sum}</span>
+              </div>
+            </>
           )}
           <p className="small muted" role="status">
             {!fresh && !failed && text.updating}
@@ -483,6 +501,19 @@ function CheckoutForm({ days, today, shopPhone, telegram }: Props) {
               required
               value={draft.phone}
               onChange={(event) => edit("phone", event.target.value)}
+            />
+          </FormField>
+          <FormField
+            {...field("deliveryAddress", text.addressHelp)}
+            label={text.address}
+          >
+            <textarea
+              {...control("deliveryAddress", text.addressHelp)}
+              autoComplete="street-address"
+              maxLength={MAX_ADDRESS}
+              required
+              value={draft.deliveryAddress}
+              onChange={(event) => edit("deliveryAddress", event.target.value)}
             />
           </FormField>
 
@@ -579,7 +610,6 @@ function CheckoutForm({ days, today, shopPhone, telegram }: Props) {
 
           <div className={styles.finish}>
             <p>{text.payment}</p>
-            <p>{text.call}</p>
             <div className="total">
               <span className="sum">{sum}</span>
               <button

@@ -1,24 +1,55 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { fullDay } from "@/components/order/order-logic";
 import type { Db } from "@/db/client";
-import { customers, orderItems, orders, storeSettings } from "@/db/schema";
+import {
+  admins,
+  customers,
+  orderItems,
+  orders,
+  orderStatusHistory,
+  payments,
+  receipts,
+  storeSettings,
+} from "@/db/schema";
 import { formatPrice } from "@/lib/format";
 import { typo } from "@/lib/text";
 import { messages } from "@/messages";
 import { shopClock } from "./pickup";
+import type { Telegram } from "./telegram-config";
+import type { PictureName } from "./telegram-pictures";
 
 const text = messages.telegram.bot;
 
 /** Telegram's limit for a message, counted without the tags. */
 const MAX_TEXT = 4096;
+/** The same for the text under a picture or a file. */
+export const MAX_CAPTION = 1024;
+/** For the decision that is added later, with a reason of 300 characters. */
+export const RESULT_ROOM = 420;
 /** A name longer than this helps nobody to recognise the thing. */
 const MAX_NAME = 120;
+
+export type Button = { text: string } & (
+  | { url: string }
+  /** Opens the Mini App. Works only in a private chat. */
+  | { webApp: string }
+  | { copy: string }
+  /** Comes back to the bot; at most 64 bytes. */
+  | { data: string }
+);
+
+export type SentFile = { fileId: string; isDocument: boolean };
 
 export type Message = {
   /** HTML, as Telegram understands it. */
   html: string;
-  /** `web_app` opens the Mini App and works only in a private chat. */
-  button: { text: string; url: string; kind: "web_app" | "url" } | null;
+  buttons: Button[][];
+  /** One of ours, only for the looks: without it the message still goes out. */
+  picture?: PictureName;
+  /** A file that somebody has sent to the bot. */
+  file?: SentFile;
+  /** More text will be added later, so this much has to stay free. */
+  room?: number;
 };
 
 /** For everything that people have typed, before it goes into a message. */
@@ -30,7 +61,7 @@ export const escapeHtml = (value: string) =>
     .replace(/"/g, "&quot;");
 
 /** Never cuts a character, such as an emoji, in two. */
-function clip(value: string, max: number): string {
+export function clip(value: string, max: number): string {
   if (value.length <= max) return value;
   const cut = value.slice(0, max - 1).replace(/[\ud800-\udbff]$/, "");
   return `${cut}…`;
@@ -56,15 +87,20 @@ export async function getMessageOrder(db: Db, orderId: number) {
       status: orders.status,
       customerName: orders.customerName,
       phone: orders.phone,
+      deliveryAddress: orders.deliveryAddress,
+      deliveryPrice: orders.deliveryPrice,
       pickupAt: orders.pickupAt,
       note: orders.note,
       cardText: orders.cardText,
       total: orders.total,
+      payment: payments.status,
+      payBefore: payments.payBefore,
       telegramId: customers.telegramId,
       shopPhone: storeSettings.phone,
       timezone: storeSettings.timezone,
     })
     .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
     .leftJoin(customers, eq(customers.id, orders.customerId))
     // The settings table always has exactly one row.
     .innerJoin(storeSettings, sql`true`)
@@ -80,67 +116,298 @@ export async function getMessageOrder(db: Db, orderId: number) {
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId))
     .orderBy(asc(orderItems.id));
-  return { ...order, items };
-}
-
-function pickupTime({ pickupAt, timezone }: MessageOrder): string {
-  const { date, day, time } = shopClock(pickupAt, timezone);
-  return messages.cart.order.pickupAt(fullDay({ date, weekday: day }), time);
-}
-
-/** The present status in words. */
-export function customerMessage(
-  order: MessageOrder,
-  appUrl: string | null,
-  /** The answer to someone who has just connected the order. */
-  { linked = false } = {},
-): Message {
-  const { status } = order;
-  const lines = [bold(text.customer[status].title(order.orderNumber))];
-  if (status === "cancelled") {
-    // The reason is internal; the shop tells it by phone.
-    lines.push(text.customer.cancelled.text(order.shopPhone));
-  } else {
-    lines.push(text.customer[status].text);
-    if (status !== "picked_up") {
-      lines.push(
-        "",
-        `${text.pickup}: ${pickupTime(order)}`,
-        `${text.total}: ${formatPrice(order.total)}, ${text.payInShop}`,
-      );
-      if (linked) lines.push("", text.linked);
-    }
-  }
+  const [lastReceipt] = await db
+    .select({ id: receipts.id, rejectReason: receipts.rejectReason })
+    .from(receipts)
+    .where(eq(receipts.orderId, orderId))
+    .orderBy(desc(receipts.id))
+    .limit(1);
+  const byServer = await db.$count(
+    orderStatusHistory,
+    and(
+      eq(orderStatusHistory.orderId, orderId),
+      eq(orderStatusHistory.toStatus, "cancelled"),
+      isNull(orderStatusHistory.changedByAdminId),
+    ),
+  );
   return {
-    html: lines.join("\n"),
-    button: appUrl
-      ? {
-          text: text.openOrder,
-          url: `${appUrl}/buyurtma/${order.publicToken}`,
-          kind: "web_app",
-        }
-      : null,
+    ...order,
+    items,
+    lastReceipt: lastReceipt ?? null,
+    /** The server cancels only what nobody has paid for. */
+    unpaid: byServer > 0,
   };
 }
 
-/** A new order, for the admin group. */
+export type MessageReceipt = NonNullable<
+  Awaited<ReturnType<typeof getMessageReceipt>>
+>;
+
+export async function getMessageReceipt(db: Db, receiptId: number) {
+  const [receipt] = await db
+    .select({
+      id: receipts.id,
+      orderId: receipts.orderId,
+      fileId: receipts.fileId,
+      isDocument: receipts.isDocument,
+      state: receipts.state,
+      rejectReason: receipts.rejectReason,
+      decidedBy: admins.name,
+    })
+    .from(receipts)
+    .leftJoin(admins, eq(admins.id, receipts.decidedByAdminId))
+    .where(eq(receipts.id, receiptId));
+  return receipt ?? null;
+}
+
+function deliveryTime({ pickupAt, timezone }: MessageOrder): string {
+  const { date, day, time } = shopClock(pickupAt, timezone);
+  return text.at(fullDay({ date, weekday: day }), time);
+}
+
+function payTime({ payBefore, timezone }: MessageOrder): string | null {
+  if (!payBefore) return null;
+  const { date, time } = shopClock(payBefore, timezone);
+  const [, month, day] = date.split("-").map(Number);
+  const name = messages.shop.months[(month ?? 0) - 1] ?? "";
+  return text.until(messages.cart.date(day ?? 0, name), time);
+}
+
+const deliveryPrice = ({ deliveryPrice: price }: MessageOrder): string =>
+  price === null
+    ? text.deliveryByPhone
+    : price === 0
+      ? text.deliveryFree
+      : text.deliveryIncluded(formatPrice(price));
+
+const groupCard = (number: string) => number.replace(/(.{4})(?=.)/g, "$1 ");
+
+/** What to pay, where to and until when. */
+function howToPay(
+  order: MessageOrder,
+  { card }: Pick<Telegram, "card">,
+): { lines: string[]; buttons: Button[][] } {
+  const sum = `💰 ${text.pay.sum}: ${bold(formatPrice(order.total))}`;
+  if (!card) {
+    const phone = order.shopPhone && escapeHtml(order.shopPhone);
+    return { lines: [sum, "", `📞 ${text.pay.byPhone(phone)}`], buttons: [] };
+  }
+  const before = payTime(order);
+  return {
+    lines: [
+      sum,
+      `💳 ${text.pay.card}: <code>${groupCard(card.number)}</code>`,
+      ...(card.holder
+        ? [`👤 ${text.pay.holder}: ${bold(card.holder)}`]
+        : []),
+      ...(before ? [`⏳ ${text.pay.before}: ${bold(before)}`] : []),
+      "",
+      `📎 ${text.pay.then}`,
+    ],
+    buttons: [[{ text: text.copyCard, copy: card.number }]],
+  };
+}
+
+/**
+ * Where the order is now, in words. The address and the phone stay out: whoever
+ * has the link of an order made on the site can connect it.
+ */
+export function customerMessage(
+  order: MessageOrder,
+  { appUrl, card }: Pick<Telegram, "appUrl" | "card">,
+  /** The answer to someone who has just connected the order. */
+  { linked = false } = {},
+): Message {
+  const number = text.order(order.orderNumber);
+  const { customer } = text;
+  const open: Button[][] = appUrl
+    ? [
+        [
+          {
+            text: text.openOrder,
+            webApp: `${appUrl}/buyurtma/${order.publicToken}`,
+          },
+        ],
+      ]
+    : [];
+  const message = (
+    picture: PictureName,
+    lines: string[],
+    buttons: Button[][] = [],
+  ): Message => ({
+    html: lines.join("\n"),
+    buttons: [...buttons, ...open],
+    picture,
+  });
+  const delivery = [`🚚 ${text.delivery}: ${deliveryTime(order)}`];
+  const followed = linked ? ["", `🔔 ${text.linked}`] : [];
+
+  switch (order.status) {
+    case "new": {
+      const rejected = order.lastReceipt?.rejectReason;
+      if (order.payment !== "pending") {
+        const { title, text: next } = customer.waiting;
+        return message("qabul", [
+          `🧾 ${bold(title(number))}`,
+          next,
+          "",
+          ...delivery,
+          ...followed,
+        ]);
+      }
+      const pay = howToPay(order, { card });
+      if (rejected) {
+        const { title, reason, text: next } = customer.rejected;
+        const again: Button[][] = [
+          [{ text: text.receipt.again, data: `again:${order.id}` }],
+        ];
+        return message(
+          "bekor",
+          [
+            `❗️ ${bold(title(number))}`,
+            `${reason}: ${bold(typo(rejected))}`,
+            "",
+            next,
+            "",
+            ...pay.lines,
+            ...followed,
+          ],
+          [...again, ...pay.buttons],
+        );
+      }
+      const { title, text: thanks } = customer.pending;
+      return message(
+        "qabul",
+        [
+          `🎁 ${bold(title(number))}`,
+          thanks,
+          "",
+          ...pay.lines,
+          "",
+          ...delivery,
+          deliveryPrice(order),
+          ...followed,
+        ],
+        pay.buttons,
+      );
+    }
+    case "confirmed": {
+      const { title, text: next } = customer.confirmed;
+      return message("tolov", [
+        `✅ ${bold(title(number))}`,
+        next,
+        "",
+        ...delivery,
+        ...followed,
+      ]);
+    }
+    case "on_the_way": {
+      const { title, text: next } = customer.on_the_way;
+      return message("kuryer", [
+        `🚚 ${bold(title(number))}`,
+        next,
+        ...(order.deliveryPrice === null ? ["", text.deliveryByPhone] : []),
+        ...followed,
+      ]);
+    }
+    case "delivered": {
+      const { title, text: next } = customer.delivered;
+      return message("yetkazildi", [`🎉 ${bold(title(number))}`, next]);
+    }
+    case "cancelled": {
+      const { title, refund, refunded, text: help } = customer.cancelled;
+      const phone = order.shopPhone && escapeHtml(order.shopPhone);
+      // The reason is internal; the shop tells it by phone.
+      return message("bekor", [
+        `✖️ ${bold(title(number))}`,
+        ...(order.unpaid
+          ? [customer.unpaid.text, "", customer.unpaid.paid(phone)]
+          : [
+              ...(order.payment === "refund_due" ? [refund] : []),
+              ...(order.payment === "refunded" ? [refunded] : []),
+              help(phone),
+            ]),
+      ]);
+    }
+  }
+}
+
+/** What has become of a receipt, or null while it waits. */
+export function receiptResult({
+  state,
+  decidedBy,
+  rejectReason,
+}: Pick<MessageReceipt, "state" | "decidedBy" | "rejectReason">):
+  | string
+  | null {
+  const { admin } = text;
+  const by = decidedBy ? `: ${decidedBy}` : "";
+  switch (state) {
+    case "waiting":
+      return null;
+    case "approved":
+      return `✅ ${admin.approved}${by}`;
+    case "rejected":
+      return `❌ ${admin.rejected}${by}\n${admin.reason}: ${typo(rejectReason ?? "")}`;
+    case "replaced":
+      return `🔁 ${admin.replaced}`;
+    case "order_cancelled":
+      return `✖️ ${admin.orderCancelled}${by}`;
+  }
+}
+
+/** The first line is the result, what follows explains it. */
+function resultHtml(result: string): string {
+  const [first = "", ...rest] = result.split("\n");
+  return [bold(first), ...rest.map(escapeHtml)].join("\n");
+}
+
+/**
+ * For the admins: a new order, or a receipt to check. A receipt that has been
+ * decided on gets the result and loses its buttons.
+ */
 export function adminMessage(
   order: MessageOrder,
-  appUrl: string | null,
+  { appUrl }: Pick<Telegram, "appUrl">,
+  {
+    toGroup,
+    receipt = null,
+    alsoSentFor = [],
+  }: {
+    toGroup: boolean;
+    receipt?: MessageReceipt | null;
+    alsoSentFor?: number[];
+  },
 ): Message {
+  const { admin } = text;
+  const number = text.order(order.orderNumber);
+  const result = receipt && receiptResult(receipt);
   const head = [
-    bold(text.admin.title(order.orderNumber)),
-    `${text.admin.customer}: ${escapeHtml(order.customerName)}`,
-    `${text.admin.phone}: ${escapeHtml(order.phone)}`,
-    `${text.pickup}: ${pickupTime(order)}`,
+    ...(receipt
+      ? [`🧾 ${bold(admin.receipt)}`, admin.orderLine(number)]
+      : [`🛍 ${bold(admin.newOrder(number))}`]),
+    ...(alsoSentFor.length > 0
+      ? [
+          "",
+          `⚠️ ${bold(admin.alsoSentFor(alsoSentFor.map(text.order).join(", ")))}`,
+        ]
+      : []),
+    "",
+    `👤 ${escapeHtml(order.customerName)}`,
+    `📞 ${escapeHtml(order.phone)}`,
+    `📍 ${escapeHtml(order.deliveryAddress)}`,
+    `🚚 ${deliveryTime(order)}`,
     "",
   ];
-  const tail = ["", bold(`${text.total}: ${formatPrice(order.total)}`)];
+  const tail = [
+    `💰 ${bold(`${text.total}: ${formatPrice(order.total)}`)}`,
+    deliveryPrice(order),
+  ];
   if (order.cardText) {
-    tail.push("", bold(text.admin.card), escapeHtml(order.cardText));
+    tail.push("", `💌 ${bold(admin.card)}`, escapeHtml(order.cardText));
   }
   if (order.note) {
-    tail.push("", bold(text.admin.note), escapeHtml(order.note));
+    tail.push("", `📝 ${bold(admin.note)}`, escapeHtml(order.note));
   }
 
   const lines = order.items.map(({ productName, variantLabel, ...item }) => {
@@ -154,20 +421,62 @@ export function adminMessage(
     [
       ...head,
       ...lines.slice(0, shown),
-      ...(shown < lines.length ? [text.admin.more(lines.length - shown)] : []),
+      ...(shown < lines.length ? [admin.more(lines.length - shown)] : []),
       ...tail,
     ].join("\n");
+  const room = receipt ? RESULT_ROOM : 0;
   let shown = lines.length;
-  while (shown > 0 && visibleLength(build(shown)) > MAX_TEXT) shown--;
+  while (shown > 0 && visibleLength(build(shown)) + room > MAX_TEXT) shown--;
 
+  const html = build(shown);
+  if (result) {
+    return { html: `${html}\n\n${resultHtml(result)}`, buttons: [] };
+  }
+  const place = { appUrl, toGroup, orderId: order.id };
   return {
-    html: build(shown),
-    button: appUrl
-      ? {
-          text: text.admin.open,
-          url: `${appUrl}/admin/buyurtmalar/${order.id}`,
-          kind: "url",
-        }
-      : null,
+    html,
+    buttons: receipt
+      ? [...decisionButtons(receipt.id), ...panelButtons(place)]
+      : panelButtons(place),
+    ...(receipt && {
+      file: { fileId: receipt.fileId, isDocument: receipt.isDocument },
+      room,
+    }),
   };
 }
+
+export const panelButtons = ({
+  appUrl,
+  toGroup,
+  orderId,
+}: {
+  appUrl: string | null;
+  toGroup: boolean;
+  orderId: number;
+}): Button[][] => {
+  if (!appUrl) return [];
+  const label = text.admin.open;
+  return [
+    [
+      toGroup
+        ? { text: label, url: `${appUrl}/admin/buyurtmalar/${orderId}` }
+        : // Signs in with the Telegram account, so it works without a password.
+          { text: label, webApp: `${appUrl}/admin/telegram` },
+    ],
+  ];
+};
+
+export const decisionButtons = (receiptId: number): Button[][] => [
+  [
+    { text: text.admin.approve, data: `ok:${receiptId}` },
+    { text: text.admin.reject, data: `no:${receiptId}` },
+  ],
+];
+
+export const reasonButtons = (receiptId: number): Button[][] => [
+  ...text.admin.reasons.map((reason, index) => [
+    { text: reason, data: `why:${receiptId}:${index}` },
+  ]),
+  [{ text: text.admin.otherReason, data: `other:${receiptId}` }],
+  [{ text: text.admin.back, data: `back:${receiptId}` }],
+];

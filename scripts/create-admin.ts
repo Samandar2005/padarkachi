@@ -40,7 +40,7 @@ async function main() {
     console.log(
       admin.created
         ? `Admin yaratildi: ${admin.login}`
-        : `Parol yangilandi, eski kirishlar yopildi: ${admin.login}`,
+        : `Parol yangilandi, eski kirishlar yopildi: ${admin.login}. Telegram ulangan bo'lsa, u ham uzildi, paneldan qayta ulang.`,
     );
     if (!admin.isActive) {
       console.log("Diqqat: bu admin o'chirib qo'yilgan, tizimga kira olmaydi.");

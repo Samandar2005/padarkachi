@@ -56,6 +56,21 @@ export const optionalText = (max: number) =>
     .transform((value) => stripControls(value ?? "").trim() || null)
     .pipe(z.string().max(max).nullable());
 
+/** A few short lines, such as an address: no gaps and no empty lines. */
+export const fewLines = (min: number, max: number) =>
+  z
+    .string()
+    .transform((value) =>
+      stripControls(value)
+        .replace(/[^\S\n]+/g, " ")
+        .replace(/ ?\n[ \n]*/g, "\n")
+        .trim(),
+    )
+    .pipe(z.string().min(min).max(max));
+
+/** Whole so'm. */
+export const MAX_PRICE = 1_000_000_000;
+
 /**
  * Accepts the ways Uzbek numbers are written, for example `90 123-45-67`,
  * `8 (90) 123 45 67` or `+998901234567`, and returns `+998XXXXXXXXX`.

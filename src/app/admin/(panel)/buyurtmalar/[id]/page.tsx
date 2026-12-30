@@ -4,9 +4,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import styles from "@/components/admin/admin.module.css";
+import { AutoRefresh } from "@/components/admin/auto-refresh";
 import { formatPhone, formatWhen, idParam } from "@/components/admin/format";
 import { OrderActions } from "@/components/admin/order-actions";
+import { OrderPayment } from "@/components/admin/receipts";
 import { Wait } from "@/components/admin/wait";
+import { deliveryLabel } from "@/components/order/order-logic";
+import { CopyButton } from "@/components/shop/copy-button";
 import { getDb } from "@/db/client";
 import { formatPrice } from "@/lib/format";
 import { typo } from "@/lib/text";
@@ -58,6 +62,8 @@ async function Order({ params }: { params: Params }) {
           {names[order.status]}
         </span>
       </div>
+      {order.nextStatuses.length > 0 && <AutoRefresh />}
+      <OrderPayment order={order} timezone={timezone} />
       <div className={styles.columns}>
         <section className={styles.stack}>
           <dl className={styles.stack}>
@@ -78,6 +84,20 @@ async function Order({ params }: { params: Params }) {
               <dd className="lead">{formatWhen(order.pickupAt, timezone)}</dd>
             </div>
             <div>
+              <dt className="muted">{text.address}</dt>
+              {/* As typed: the copy goes to a courier or a map. */}
+              <dd className={styles.text}>{order.deliveryAddress}</dd>
+              <dd className={styles.actions}>
+                <CopyButton
+                  value={order.deliveryAddress}
+                  copied={text.addressCopied}
+                  failed={text.addressNotCopied}
+                >
+                  {text.copyAddress}
+                </CopyButton>
+              </dd>
+            </div>
+            <div>
               <dt className="muted">{text.created}</dt>
               <dd>{formatWhen(order.createdAt, timezone)}</dd>
             </div>
@@ -94,7 +114,13 @@ async function Order({ params }: { params: Params }) {
               </div>
             )}
           </dl>
-          <OrderActions id={order.id} next={order.nextStatuses} />
+          <OrderActions
+            id={order.id}
+            next={order.nextStatuses}
+            isPaid={
+              order.payment === "paid" || order.payment === "waiting_approval"
+            }
+          />
         </section>
         <section className={styles.stack}>
           <h2 className="group-name">{text.items}</h2>
@@ -129,6 +155,12 @@ async function Order({ params }: { params: Params }) {
               </li>
             ))}
           </ul>
+          <div className={styles.line}>
+            <span>{text.pickup}</span>
+            <span className={order.deliveryPrice ? "price" : undefined}>
+              {deliveryLabel(order.deliveryPrice)}
+            </span>
+          </div>
           <div className="total">
             <span>{text.total}</span>
             <span className="sum">{formatPrice(order.total)}</span>

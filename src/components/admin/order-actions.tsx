@@ -17,9 +17,12 @@ const text = messages.admin.order;
 export function OrderActions({
   id,
   next,
+  isPaid,
 }: {
   id: number;
   next: OrderStatus[];
+  /** Cancelling then leaves money to give back. */
+  isPaid: boolean;
 }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -29,6 +32,8 @@ export function OrderActions({
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
   const busy = useRef(false);
+  // Only approving the payment confirms an order.
+  const steps = next.filter((to) => to !== "new" && to !== "confirmed");
   const waiting = sending !== null || refreshing;
 
   async function send(input: OrderStatusInput) {
@@ -70,9 +75,9 @@ export function OrderActions({
   return (
     <div className={styles.stack}>
       {failure && <ErrorNote error={failure} />}
-      {next.length > 0 && (
+      {steps.length > 0 && (
         <div className={styles.actions} role="group" aria-label={text.actions}>
-          {next.map((to) =>
+          {steps.map((to) =>
             to === "cancelled" ? (
               <button
                 key={to}
@@ -87,17 +92,15 @@ export function OrderActions({
                 {text.action.cancelled}
               </button>
             ) : (
-              to !== "new" && (
-                <button
-                  key={to}
-                  type="button"
-                  className="btn"
-                  aria-busy={waiting}
-                  onClick={() => void send({ to })}
-                >
-                  {text.action[to]}
-                </button>
-              )
+              <button
+                key={to}
+                type="button"
+                className="btn"
+                aria-busy={waiting}
+                onClick={() => void send({ to })}
+              >
+                {text.action[to]}
+              </button>
             ),
           )}
         </div>
@@ -109,6 +112,7 @@ export function OrderActions({
       >
         <form className={styles.stack} noValidate onSubmit={cancel}>
           <p className="muted">{text.cancelText}</p>
+          {isPaid && <p>{text.cancelPaid}</p>}
           <Field label={text.reason} error={reasonError || undefined}>
             {(control) => (
               <textarea

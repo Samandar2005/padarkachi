@@ -12,6 +12,7 @@ import {
   addAdmin,
   addProduct,
   addVariant,
+  approve,
   only,
   orderInput,
   placeOrder,
@@ -30,7 +31,9 @@ async function moveTo(
     const reason = "Mijoz rad etdi";
     return changeOrderStatus(db, { orderId, adminId, to: status, reason });
   }
-  for (const to of ["confirmed", "ready", "picked_up"] as const) {
+  await approve(db, orderId, adminId);
+  if (status === "confirmed") return;
+  for (const to of ["on_the_way", "delivered"] as const) {
     await changeOrderStatus(db, { orderId, adminId, to });
     if (to === status) return;
   }
@@ -48,21 +51,27 @@ describe("listAdminOrders", () => {
       };
       const late = await place("2026-06-17T12:00:00Z");
       const soon = await place("2026-06-15T12:00:00Z");
-      const ready = await place("2026-06-16T12:00:00Z", "ready");
+      const onTheWay = await place("2026-06-16T12:00:00Z", "on_the_way");
       const gone = await place("2026-06-16T13:00:00Z", "cancelled");
       const ids = async (query?: Parameters<typeof listAdminOrders>[1]) =>
         (await listAdminOrders(db, query)).items.map((item) => item.id);
 
       expect(await ids({ status: "new" })).toEqual([soon, late]);
-      expect(await ids({ status: "ready" })).toEqual([ready]);
+      expect(await ids({ status: "on_the_way" })).toEqual([onTheWay]);
       expect(await ids({ status: "cancelled" })).toEqual([gone]);
-      expect(await ids({ status: "picked_up" })).toEqual([]);
-      expect(await ids()).toEqual([gone, ready, soon, late]);
-      expect(await listAdminOrders(db, { status: "ready" })).toMatchObject({
+      expect(await ids({ status: "delivered" })).toEqual([]);
+      expect(await ids()).toEqual([gone, onTheWay, soon, late]);
+      expect(await listAdminOrders(db, { status: "on_the_way" })).toMatchObject({
         total: 1,
         page: 1,
         pageCount: 1,
-        counts: { new: 2, confirmed: 0, ready: 1, picked_up: 0, cancelled: 1 },
+        counts: {
+          new: 2,
+          confirmed: 0,
+          on_the_way: 1,
+          delivered: 0,
+          cancelled: 1,
+        },
       });
     }));
 
@@ -87,6 +96,7 @@ describe("listAdminOrders", () => {
         pickupAt: new Date("2026-06-15T12:00:00Z"),
         createdAt: expect.any(Date),
         total: 300_000,
+        payment: "pending",
         itemCount: 3,
       });
     }));
@@ -152,6 +162,10 @@ describe("getAdminOrder", () => {
         note: "Izoh",
         cardText: "Tabrik",
         cancelReason: null,
+        deliveryAddress: "Chilonzor 5, 12-uy, 34-xonadon",
+        deliveryPrice: null,
+        payment: "pending",
+        receipts: [],
         items: [
           {
             productName: "Test gul",
@@ -162,7 +176,7 @@ describe("getAdminOrder", () => {
           },
         ],
         history: [{ status: "new", by: null }],
-        nextStatuses: ["confirmed", "cancelled"],
+        nextStatuses: ["cancelled"],
       });
 
       await moveTo(db, id, adminId, "cancelled");
@@ -216,13 +230,20 @@ describe("submitOrderStatus", () => {
           refused({ code: "invalid_cancel_reason" }),
         );
       }
-      expect(await submit({ to: "ready" })).toEqual(
+      expect(await submit({ to: "on_the_way" })).toEqual(
         refused({ code: "invalid_transition", from: "new" }),
       );
+      expect(await submit({ to: "confirmed" })).toEqual(
+        refused({ code: "payment_required" }),
+      );
+      await approve(db, orderId, adminId);
+      expect(await submit({ to: "confirmed" })).toEqual(
+        refused({ code: "invalid_transition", from: "confirmed" }),
+      );
       // Whose change it is comes from the session only.
-      expect(await submit({ to: "confirmed", adminId: 999 })).toEqual({
+      expect(await submit({ to: "on_the_way", adminId: 999 })).toEqual({
         ok: true,
-        value: { status: "confirmed" },
+        value: { status: "on_the_way" },
       });
       expect(await submit({ to: "cancelled", reason: " Sabab " })).toEqual({
         ok: true,

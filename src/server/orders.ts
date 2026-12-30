@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import {
@@ -10,17 +10,22 @@ import {
   orderStatusHistory,
   payments,
   productVariants,
+  receipts,
   storeSettings,
 } from "@/db/schema";
 import { MAX_CARD_TEXT } from "@/lib/cart-limits";
-import { cartItems, priceItems, type LineProblem } from "./cart";
+import type { PaymentState } from "./admin-types";
+import { cartItems, priceItems, withDelivery, type LineProblem } from "./cart";
 import {
+  fewLines,
   invalidInput,
   optionalText,
   phone,
   singleLine,
   type InvalidInput,
 } from "./input";
+import { moveOrder } from "./order-moves";
+import { createPayment } from "./payments";
 import { checkPickup, type PickupProblem } from "./pickup";
 import { fail, ok, type Result } from "./result";
 import { getTelegram } from "./telegram-config";
@@ -35,6 +40,7 @@ const orderInput = z.object({
   idempotencyKey: z.uuid().transform((value) => value.toLowerCase()),
   name: singleLine(2, 60),
   phone,
+  deliveryAddress: fewLines(5, 300),
   pickupAt: z.iso
     .datetime({ offset: true })
     .transform((value) => new Date(value)),
@@ -81,7 +87,8 @@ async function lockName(tx: Db, name: string) {
 /**
  * Creates the order and takes its items out of stock, all or nothing.
  *
- * Locks are taken in a fixed order: submit key, phone, then variants by id.
+ * Locks are taken in a fixed order: submit key, settings, phone, then variants
+ * by id.
  */
 export async function createOrder(
   db: Db,
@@ -101,6 +108,7 @@ export async function createOrder(
         customerId,
         details.name,
         details.phone,
+        details.deliveryAddress,
         details.pickupAt.toISOString(),
         details.note,
         details.cardText,
@@ -135,8 +143,11 @@ export async function createOrder(
       .select({
         workingHours: storeSettings.workingHours,
         timezone: storeSettings.timezone,
+        deliveryPrice: storeSettings.deliveryPrice,
       })
-      .from(storeSettings);
+      .from(storeSettings)
+      // The price of the delivery stays what it is until the order is made.
+      .for("share");
     if (!shop) throw new Error("store_settings has no row");
     const pickupProblem = checkPickup(details.pickupAt, now, shop);
     if (pickupProblem) return fail(pickupProblem);
@@ -151,7 +162,8 @@ export async function createOrder(
       return fail({ code: "too_many_new_orders" });
     }
 
-    const { lines, total } = await priceItems(tx, items, { lock: true });
+    const { lines, total: goods } = await priceItems(tx, items, { lock: true });
+    const total = withDelivery(goods, shop.deliveryPrice);
     const problems: { variantId: number; problem: LineProblem }[] = [];
     const orderLines = [];
     for (const line of lines) {
@@ -180,6 +192,8 @@ export async function createOrder(
         customerId,
         customerName: details.name,
         phone: details.phone,
+        deliveryAddress: details.deliveryAddress,
+        deliveryPrice: shop.deliveryPrice,
         pickupAt: details.pickupAt,
         note: details.note,
         cardText: details.cardText,
@@ -207,10 +221,16 @@ export async function createOrder(
     await tx
       .insert(orderStatusHistory)
       .values({ orderId: order.id, toStatus: "new" });
+    await createPayment(tx, { id: order.id, total }, now, telegram);
     await queueMessages(
       tx,
       telegram,
-      { id: order.id, status: "new", customerId },
+      {
+        orderId: order.id,
+        customerId,
+        customer: "order_created",
+        admins: "admin_new_order",
+      },
       now,
     );
 
@@ -227,7 +247,14 @@ export type PublicOrder = {
   orderNumber: number;
   status: OrderStatus;
   pickupAt: Date;
+  /** Part of `total`; 0 is free, null is agreed by phone. */
+  deliveryPrice: number | null;
   total: number;
+  payment: PaymentState;
+  /** Why the last receipt was refused, while another one is awaited. */
+  rejectReason: string | null;
+  /** The order is cancelled if nothing has come until then. */
+  payBefore: Date | null;
   items: {
     productName: string;
     variantLabel: string;
@@ -240,32 +267,47 @@ export type PublicOrder = {
 };
 
 /**
- * What anyone holding the order link may see. Customer details, internal ids
- * and the admin's cancel reason stay out. Null for an unknown or broken token.
+ * What anyone holding the order link may see. Customer details, the address,
+ * internal ids and the admin's cancel reason stay out. Null for an unknown or
+ * broken token. `orderCode` is for `payLink`, the API leaves it out.
  */
 export async function getPublicOrder(
   db: Db,
   publicToken: string,
-): Promise<PublicOrder | null> {
+): Promise<(PublicOrder & { orderCode: string }) | null> {
   if (!z.uuid().safeParse(publicToken).success) return null;
 
   const [row] = await db
     .select({
       id: orders.id,
       orderNumber: orders.orderNumber,
+      orderCode: orders.orderCode,
       status: orders.status,
       pickupAt: orders.pickupAt,
+      deliveryPrice: orders.deliveryPrice,
       total: orders.total,
+      payment: payments.status,
+      payBefore: payments.payBefore,
       shop: { phone: storeSettings.phone },
       telegram: sql<boolean>`${orders.customerId} is not null`,
     })
     .from(orders)
     // The settings table always has exactly one row.
     .innerJoin(storeSettings, sql`true`)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
     .where(eq(orders.publicToken, publicToken));
   if (!row) return null;
 
-  const { id, ...order } = row;
+  const { id, payBefore, ...order } = row;
+  const paying = order.status === "new" && order.payment === "pending";
+  const [receipt] = paying
+    ? await db
+        .select({ rejectReason: receipts.rejectReason })
+        .from(receipts)
+        .where(eq(receipts.orderId, id))
+        .orderBy(desc(receipts.id))
+        .limit(1)
+    : [];
   const items = await db
     .select({
       productName: orderItems.productName,
@@ -276,15 +318,23 @@ export async function getPublicOrder(
     .from(orderItems)
     .where(eq(orderItems.orderId, id))
     .orderBy(asc(orderItems.id));
-  return { ...order, items };
+  return {
+    ...order,
+    payBefore: paying ? payBefore : null,
+    rejectReason: receipt?.rejectReason ?? null,
+    items,
+  };
 }
 
-/** In the order the admin panel shows the buttons. */
+/**
+ * In the order the admin panel shows the buttons. A new order is confirmed only
+ * by its payment, see `decidePayment`.
+ */
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
-  new: ["confirmed", "cancelled"],
-  confirmed: ["ready", "cancelled"],
-  ready: ["picked_up", "cancelled"],
-  picked_up: [],
+  new: ["cancelled"],
+  confirmed: ["on_the_way", "cancelled"],
+  on_the_way: ["delivered", "cancelled"],
+  delivered: [],
   cancelled: [],
 };
 
@@ -301,9 +351,10 @@ export type StatusChange = {
 export type StatusChangeError =
   | { code: "order_not_found" }
   | { code: "invalid_cancel_reason" }
+  | { code: "payment_required" }
   | { code: "invalid_transition"; from: OrderStatus };
 
-/** Moves an order on. Cancelling puts its items back in stock. */
+/** Moves an order on, except for what its payment decides. */
 export async function changeOrderStatus(
   db: Db,
   change: StatusChange,
@@ -322,65 +373,28 @@ export async function changeOrderStatus(
     // The second of two parallel changes waits here and sees the new status.
     const [order] = await tx
       .select({
+        id: orders.id,
         status: orders.status,
-        total: orders.total,
         customerId: orders.customerId,
       })
       .from(orders)
       .where(eq(orders.id, orderId))
       .for("update");
     if (!order) return fail({ code: "order_not_found" });
+    if (order.status === "new" && to === "confirmed") {
+      return fail({ code: "payment_required" });
+    }
     if (!NEXT_STATUSES[order.status].includes(to)) {
       return fail({ code: "invalid_transition", from: order.status });
     }
-
-    await tx
-      .update(orders)
-      .set({ status: to, cancelReason: reason })
-      .where(eq(orders.id, orderId));
-    await tx.insert(orderStatusHistory).values({
-      orderId,
-      fromStatus: order.status,
-      toStatus: to,
-      changedByAdminId: adminId,
-    });
-    await queueMessages(
+    await moveOrder(
       tx,
-      telegram,
-      { id: orderId, status: to, customerId: order.customerId },
+      order,
+      to,
+      { adminId, cancelReason: reason },
       now,
+      telegram,
     );
-
-    if (to === "cancelled") await returnStock(tx, orderId);
-    if (to === "picked_up") {
-      await tx.insert(payments).values({
-        orderId,
-        provider: "in_store",
-        status: "paid",
-        amount: order.total,
-        paidAt: now,
-      });
-    }
     return ok({ status: to });
   });
-}
-
-async function returnStock(tx: Db, orderId: number) {
-  const items = await tx
-    .select({
-      variantId: orderItems.variantId,
-      quantity: orderItems.quantity,
-    })
-    .from(orderItems)
-    .where(eq(orderItems.orderId, orderId))
-    // The same lock order as in `priceItems`.
-    .orderBy(asc(orderItems.variantId));
-  for (const { variantId, quantity } of items) {
-    // Null when the product has been deleted since.
-    if (variantId === null) continue;
-    await tx
-      .update(productVariants)
-      .set({ stock: sql`${productVariants.stock} + ${quantity}` })
-      .where(eq(productVariants.id, variantId));
-  }
 }

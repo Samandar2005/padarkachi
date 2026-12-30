@@ -9,5 +9,7 @@ export async function register() {
   ) {
     const { startTelegram } = await import("@/server/telegram");
     startTelegram();
+    const { startUnpaidSweep } = await import("@/server/unpaid-sweep");
+    startUnpaidSweep();
   }
 }

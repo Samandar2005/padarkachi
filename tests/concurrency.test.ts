@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
 import { changeOrderStatus, createOrder } from "@/server/orders";
 import {
   addAdmin,
   addVariant,
+  approve,
   GUEST,
   NOW,
   only,
@@ -181,12 +182,11 @@ describe("parallel status changes", () => {
       for (let round = 0; round < ROUNDS; round++) {
         const variant = await addVariant(db);
         const { id: orderId } = await placeOrder(db, orderInput(variant.id));
-        await changeOrderStatus(db, { orderId, adminId, to: "confirmed" });
-        await changeOrderStatus(db, { orderId, adminId, to: "ready" });
-        const paidBefore = await db.$count(schema.payments);
+        await approve(db, orderId, adminId);
+        await changeOrderStatus(db, { orderId, adminId, to: "on_the_way" });
 
-        const [pickedUp, cancelled] = await Promise.all([
-          changeOrderStatus(db, { orderId, adminId, to: "picked_up" }),
+        const [delivered, cancelled] = await Promise.all([
+          changeOrderStatus(db, { orderId, adminId, to: "delivered" }),
           changeOrderStatus(db, {
             orderId,
             adminId,
@@ -194,13 +194,18 @@ describe("parallel status changes", () => {
             reason: "Sabab",
           }),
         ]);
-        expect(outcomes([pickedUp, cancelled])).toEqual({
+        expect(outcomes([delivered, cancelled])).toEqual({
           ok: 1,
           invalid_transition: 1,
         });
-        const paid = (await db.$count(schema.payments)) - paidBefore;
-        expect(paid).toBe(pickedUp.ok ? 1 : 0);
-        expect(await stockOf(db, variant.id)).toBe(pickedUp.ok ? 4 : 5);
+        const payment = only(
+          await db
+            .select()
+            .from(schema.payments)
+            .where(eq(schema.payments.orderId, orderId)),
+        );
+        expect(payment.status).toBe(delivered.ok ? "paid" : "refund_due");
+        expect(await stockOf(db, variant.id)).toBe(delivered.ok ? 4 : 5);
       }
     }));
 });

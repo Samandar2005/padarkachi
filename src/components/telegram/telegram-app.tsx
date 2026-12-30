@@ -13,8 +13,29 @@ import { withWebApp, type WebApp } from "./web-app";
 /** By then a step back in the history has changed the address. */
 const BACK_TIME = 400;
 
-/** Fits the shop into Telegram's window. Does nothing in a browser. */
-export function TelegramApp() {
+type Props = {
+  /** Where going back ends. */
+  home?: "/" | "/admin/tolovlar";
+  /** A page that has nothing to go back to, besides `home`. */
+  alone?: string;
+  /** Whose background the window gets. */
+  surface?: "night" | "paper";
+  /** Goes on with a step back, or asks first when it would lose something. */
+  leave?: (go: () => void) => void;
+};
+
+const goAtOnce = (go: () => void) => go();
+
+/**
+ * Fits the shop, or the admin panel, into Telegram's window. Does nothing in a
+ * browser.
+ */
+export function TelegramApp({
+  home = "/",
+  alone,
+  surface = "night",
+  leave = goAtOnce,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
   /** Pages of this visit, as far as going back is known to lead to them. */
@@ -29,10 +50,10 @@ export function TelegramApp() {
 
   useEffect(() => {
     withWebApp(({ BackButton }) => {
-      if (pathname === "/") BackButton.hide();
+      if (pathname === home || pathname === alone) BackButton.hide();
       else BackButton.show();
     });
-  }, [pathname]);
+  }, [alone, home, pathname]);
 
   useEffect(() => {
     function goBack() {
@@ -41,16 +62,25 @@ export function TelegramApp() {
         menu.hidePopover();
         return;
       }
+      const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+      if (dialog) {
+        dialog.close();
+        return;
+      }
+      leave(goToPrevious);
+    }
+
+    function goToPrevious() {
       // Opened from a message, there is no page of ours to go back to.
       if (trail.current.length < 2) {
-        router.replace("/");
+        router.replace(home);
         return;
       }
       const { href } = window.location;
       router.back();
       // The trail can be longer than the history, which has replaced pages.
       setTimeout(() => {
-        if (window.location.href === href) router.replace("/");
+        if (window.location.href === href) router.replace(home);
       }, BACK_TIME);
     }
 
@@ -59,7 +89,7 @@ export function TelegramApp() {
     withWebApp((loaded) => {
       if (stopped) return;
       app = loaded;
-      fitWindow(app);
+      fitWindow(app, surface);
       app.BackButton.onClick(goBack);
       document.addEventListener("click", openOutside);
     });
@@ -81,13 +111,16 @@ export function TelegramApp() {
       app?.BackButton.offClick(goBack);
       document.removeEventListener("click", openOutside);
     };
-  }, [router]);
+  }, [home, leave, router, surface]);
 
   return null;
 }
 
-function fitWindow(app: WebApp) {
-  const background = getComputedStyle(document.documentElement)
+function fitWindow(app: WebApp, surface: string) {
+  const background = getComputedStyle(
+    document.querySelector(`[data-surface="${surface}"]`) ??
+      document.documentElement,
+  )
     .getPropertyValue("--bg")
     .trim();
   // Older apps take only the colours of Telegram's own theme here.
@@ -103,12 +136,15 @@ function fitWindow(app: WebApp) {
 
 const never = () => () => {};
 
+/** False on the server and in a browser. */
+export const useInTelegram = () =>
+  useSyncExternalStore(
+    never,
+    () => telegramLaunch !== null,
+    () => false,
+  );
+
 /** For what makes no sense inside Telegram, such as an invitation to it. */
 export function OutsideTelegram({ children }: { children: ReactNode }) {
-  const outside = useSyncExternalStore(
-    never,
-    () => telegramLaunch === null,
-    () => true,
-  );
-  return outside && children;
+  return !useInTelegram() && children;
 }

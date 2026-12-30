@@ -38,7 +38,7 @@ export const catalog = {
     total: "Jami:",
     add: "Savatga solish",
     toCart: "Savatga o‘tish",
-    pickup: "Buyurtmani do‘kondan olib ketasiz, to‘lov ham o‘sha yerda.",
+    delivery: "Kuryer olib boradi. Buyurtma bergach, karta orqali to‘laysiz.",
     description: "Tavsif",
     photos: "Suratlar",
     photo: (number: number) => `${number}-surat`,

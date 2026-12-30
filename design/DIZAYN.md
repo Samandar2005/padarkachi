@@ -45,7 +45,7 @@ Egasi 2026-12-30 da bosh sahifa ko'rinishini tasdiqlagan. Sahifa quradigan har k
 | Tanlov gapi | `.say` ichida `select` |
 | Forma | `.field`, `.input`, `.help`, `.error`, `.choice`, `.check`, `.qty` |
 | Savat | `.cart-line`, `.total` |
-| Buyurtma holati | `.status` va `.status-new`, `-confirmed`, `-ready`, `-picked_up`, `-cancelled` (bazadagi nomlar bilan bir xil), mijozga yo'l: `.path` |
+| Buyurtma holati | `.status` va `.status-new`, `-confirmed`, `-on_the_way`, `-delivered`, `-cancelled` (bazadagi nomlar bilan bir xil), mijozga yo'l: `.path` |
 | Xabarlar | `.toast`, `.note` (`-good`, `-bad`), `.empty`, `.wait`, `.dialog` |
 | Admin jadvali | `.table-wrap`, `.table`, `.num` |
 

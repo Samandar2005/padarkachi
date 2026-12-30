@@ -13,6 +13,7 @@ import {
   addAdmin,
   addProduct,
   addVariant,
+  approve,
   GUEST,
   NOW,
   only,
@@ -78,6 +79,7 @@ describe("createOrder", () => {
           phone: "90 123 45 67",
           note: "  ",
           cardText: "Tug'ilgan kun\r\nbilan!\u0000",
+          deliveryAddress: "  Yunusobod  4,\r\n\n 1-uy \u0000",
           items: [
             { variantId: large.id, quantity: 1 },
             { variantId: small.id, quantity: 1, price: 1 },
@@ -87,7 +89,9 @@ describe("createOrder", () => {
           // Only the server decides these.
           source: "mini_app",
           customerId: 1,
-          status: "picked_up",
+          status: "delivered",
+          payment: "paid",
+          deliveryPrice: 1,
         }),
       );
 
@@ -104,6 +108,8 @@ describe("createOrder", () => {
         pickupAt: new Date("2026-06-15T12:00:00Z"),
         note: null,
         cardText: "Tug'ilgan kun\nbilan!",
+        deliveryAddress: "Yunusobod 4,\n1-uy",
+        deliveryPrice: null,
         total: 1_200,
       });
       expect(
@@ -152,6 +158,7 @@ describe("createOrder", () => {
         idempotencyKey: "x",
         name: " a ",
         phone: "123",
+        deliveryAddress: " uy ",
         pickupAt: "2026-06-15T12:00:00",
         note: "x".repeat(501),
         cardText: "x".repeat(301),
@@ -165,6 +172,7 @@ describe("createOrder", () => {
             "idempotencyKey",
             "name",
             "phone",
+            "deliveryAddress",
             "pickupAt",
             "note",
             "cardText",
@@ -225,6 +233,48 @@ describe("createOrder", () => {
       expect(await stockOf(db, variant.id)).toBe(4);
     }));
 
+  it("adds the price of the delivery, unless it is agreed by phone", () =>
+    withRollback(async (db) => {
+      const variant = await addVariant(db);
+      const setPrice = (deliveryPrice: number | null) =>
+        db.update(schema.storeSettings).set({ deliveryPrice });
+      const order = async (total: number) => {
+        const result = await create(db, orderInput(variant.id, { total }));
+        return result.ok ? result.value.total : result.error;
+      };
+      await setPrice(30_000);
+      expect(await order(100_000)).toEqual({
+        code: "total_changed",
+        total: 130_000,
+      });
+      expect(await order(130_000)).toBe(130_000);
+      await setPrice(0);
+      expect(await order(130_000)).toEqual({
+        code: "total_changed",
+        total: 100_000,
+      });
+      expect(await order(100_000)).toBe(100_000);
+      await setPrice(null);
+      expect(await order(100_000)).toBe(100_000);
+
+      const orders = await db
+        .select({ price: schema.orders.deliveryPrice, total: schema.orders.total })
+        .from(schema.orders)
+        .orderBy(schema.orders.id);
+      expect(orders).toEqual([
+        { price: 30_000, total: 130_000 },
+        { price: 0, total: 100_000 },
+        { price: null, total: 100_000 },
+      ]);
+      const payments = await db
+        .select()
+        .from(schema.payments)
+        .orderBy(schema.payments.id);
+      expect(payments.map(({ amount }) => amount)).toEqual([
+        130_000, 100_000, 100_000,
+      ]);
+    }));
+
   it("returns the original order for a repeat, even after changes", () =>
     withRollback(async (db) => {
       const variant = await addVariant(db, { stock: 1 });
@@ -256,6 +306,7 @@ describe("createOrder", () => {
       for (const change of [
         { name: "Boshqa mijoz" },
         { phone: "+998935554433" },
+        { deliveryAddress: "Boshqa manzil" },
         { pickupAt: "2026-06-15T13:00:00Z" },
         { note: "Izoh" },
         { cardText: "Tabrik" },
@@ -269,7 +320,7 @@ describe("createOrder", () => {
       expect(await stockOf(db, variant.id)).toBe(4);
     }));
 
-  it("allows three unconfirmed orders per phone", () =>
+  it("allows three unpaid orders per phone", () =>
     withRollback(async (db) => {
       const variant = await addVariant(db, { stock: 10 });
       const admin = await addAdmin(db);
@@ -285,17 +336,13 @@ describe("createOrder", () => {
       expect(await next("90-111-22-33")).toEqual(refused);
       expect(await stockOf(db, variant.id)).toBe(7);
 
-      await changeOrderStatus(db, {
-        orderId: first.id,
-        adminId: admin.id,
-        to: "confirmed",
-      });
+      await approve(db, first.id, admin.id);
       expect(await next("901112233")).toMatchObject({ ok: true });
       expect(await next("901112233")).toEqual(refused);
     }));
 });
 
-describe("pickup time", () => {
+describe("delivery time", () => {
   const day = { open: "09:00", close: "21:00" };
   const weekdays = { mon: day, tue: day, wed: day, thu: day, fri: day };
   const night = { open: "18:00", close: "02:00" };
@@ -323,9 +370,9 @@ describe("pickup time", () => {
   }
 
   it.each([
-    // The range: 1 hour to 30 days.
-    ["2026-06-15T11:00:00+05:00", "2026-06-15T10:00:00+05:00", "ok"],
-    ["2026-06-15T10:59:59+05:00", "2026-06-15T10:00:00+05:00", "pickup_too_soon"],
+    // The range: 2 hours to 30 days.
+    ["2026-06-15T12:00:00+05:00", "2026-06-15T10:00:00+05:00", "ok"],
+    ["2026-06-15T11:59:59+05:00", "2026-06-15T10:00:00+05:00", "pickup_too_soon"],
     ["2026-06-14T12:00:00+05:00", "2026-06-15T10:00:00+05:00", "pickup_too_soon"],
     ["2026-07-15T10:00:00+05:00", "2026-06-15T10:00:00+05:00", "ok"],
     ["2026-07-15T10:00:01+05:00", "2026-06-15T10:00:00+05:00", "pickup_too_late"],
@@ -398,9 +445,14 @@ describe("getPublicOrder", () => {
       });
       expect(await getPublicOrder(db, order.publicToken)).toEqual({
         orderNumber: order.orderNumber,
+        orderCode: expect.stringMatching(/^[0-9a-f]{32}$/),
         status: "cancelled",
         pickupAt: new Date("2026-06-15T12:00:00Z"),
+        deliveryPrice: null,
         total: 100_000,
+        payment: "pending",
+        rejectReason: null,
+        payBefore: null,
         items: [
           {
             productName: "Test gul",
@@ -426,17 +478,16 @@ describe("changeOrderStatus", () => {
   const path: Record<OrderStatus, OrderStatus[]> = {
     new: [],
     confirmed: ["confirmed"],
-    ready: ["confirmed", "ready"],
-    picked_up: ["confirmed", "ready", "picked_up"],
+    on_the_way: ["confirmed", "on_the_way"],
+    delivered: ["confirmed", "on_the_way", "delivered"],
     cancelled: ["cancelled"],
   };
   const allowed = [
-    "new>confirmed",
     "new>cancelled",
-    "confirmed>ready",
+    "confirmed>on_the_way",
     "confirmed>cancelled",
-    "ready>picked_up",
-    "ready>cancelled",
+    "on_the_way>delivered",
+    "on_the_way>cancelled",
   ];
   const statuses = schema.orderStatus.enumValues;
 
@@ -455,8 +506,10 @@ describe("changeOrderStatus", () => {
             NOW,
           );
         for (const step of path[from]) {
-          expect(await change(step)).toMatchObject({ ok: true });
+          if (step === "confirmed") await approve(db, orderId, admin.id);
+          else expect(await change(step)).toMatchObject({ ok: true });
         }
+        const paid = path[from].includes("confirmed");
         const historyBefore = await db.$count(schema.orderStatusHistory);
 
         const result = await change(to);
@@ -476,7 +529,13 @@ describe("changeOrderStatus", () => {
             changedByAdminId: admin.id,
           });
         } else {
-          expect(result).toEqual(failure({ code: "invalid_transition", from }));
+          expect(result).toEqual(
+            failure(
+              from === "new" && to === "confirmed"
+                ? { code: "payment_required" }
+                : { code: "invalid_transition", from },
+            ),
+          );
           expect(order.status).toBe(from);
           expect(history).toHaveLength(historyBefore);
         }
@@ -484,18 +543,14 @@ describe("changeOrderStatus", () => {
         const cancelled = order.status === "cancelled";
         expect(await stockOf(db, variant.id)).toBe(cancelled ? 5 : 4);
         expect(order.cancelReason).toBe(cancelled ? "Sabab" : null);
-        const payments = await db.select().from(schema.payments);
-        if (order.status === "picked_up") {
-          expect(only(payments)).toMatchObject({
-            orderId,
-            provider: "in_store",
-            status: "paid",
-            amount: 100_000,
-            paidAt: NOW,
-          });
-        } else {
-          expect(payments).toEqual([]);
-        }
+        expect(only(await db.select().from(schema.payments))).toMatchObject({
+          orderId,
+          provider: "card_p2p",
+          amount: 100_000,
+          // Only money that has come goes back.
+          status: !paid ? "pending" : cancelled ? "refund_due" : "paid",
+          paidAt: paid ? NOW : null,
+        });
       }),
   );
 

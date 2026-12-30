@@ -193,6 +193,7 @@ describe("saveSettings", () => {
         await saveSettings(db, {
           phone: "90 123-45-67",
           workingHours: week,
+          deliveryPrice: 30_000,
           address: "Yangi",
           timezone: "UTC",
         }),
@@ -201,6 +202,7 @@ describe("saveSettings", () => {
         phone: "+998901234567",
         workingHours: week,
         timezone: "Asia/Tashkent",
+        deliveryPrice: 30_000,
       });
       expect(only(await db.select().from(schema.storeSettings)).address).toBe(
         "Eski manzil",
@@ -215,7 +217,11 @@ describe("saveSettings", () => {
         sat: { open: "00:00", close: "00:00" },
       };
       expect(
-        await saveSettings(db, { phone: "901234567", workingHours }),
+        await saveSettings(db, {
+          phone: "901234567",
+          workingHours,
+          deliveryPrice: null,
+        }),
       ).toEqual({ ok: true, value: { status: "ok" } });
       expect((await getShopInfo(db)).workingHours).toEqual(workingHours);
     }));
@@ -225,7 +231,11 @@ describe("saveSettings", () => {
       const sixDays: Partial<typeof week> = { ...week };
       delete sixDays.sun;
       const fields = async (workingHours: unknown, phone = "901234567") => {
-        const result = await saveSettings(db, { phone, workingHours });
+        const result = await saveSettings(db, {
+          phone,
+          workingHours,
+          deliveryPrice: null,
+        });
         return result.ok ? null : result.error.fields;
       };
       expect(await fields(week, "12")).toEqual(["phone"]);

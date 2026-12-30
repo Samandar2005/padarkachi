@@ -2,7 +2,6 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { BotError, type Api } from "grammy";
 import { getDb } from "@/db/client";
 import { INIT_DATA_HEADER } from "@/lib/telegram";
-import { messages } from "@/messages";
 import { fail, ok, type Result } from "./result";
 import {
   logTelegramError,
@@ -10,9 +9,11 @@ import {
   telegramApi,
   type TelegramFailure,
 } from "./telegram-api";
-import { createBot, messageOptions } from "./telegram-bot";
+import { ADMIN_PAYLOAD, createBot } from "./telegram-bot";
 import { getTelegram, webhookSecret, type Telegram } from "./telegram-config";
+import { payPayload } from "./telegram-customers";
 import {
+  MAX_ADMIN_AGE,
   verifyInitData,
   type TelegramLoginError,
   type TelegramUser,
@@ -21,8 +22,9 @@ import {
   countFailures,
   sendDueMessages,
   type FailureCount,
-  type Sender,
 } from "./telegram-outbox";
+import { createSender } from "./telegram-send";
+import { setUpBot, showMenu } from "./telegram-setup";
 
 // What the running server knows and does about Telegram. The rest of the
 // business logic only queues messages and never waits for Telegram.
@@ -41,6 +43,7 @@ type State = {
   botInfo: BotInfo | undefined;
   /** Why the last attempt to set the bot up failed. */
   setupFailure: TelegramFailure | null;
+  setupDone: Set<string>;
   movedGroup: number | null;
   sending: boolean;
   /** Something was queued while the sender was already at work. */
@@ -60,6 +63,7 @@ function getState(): State {
     started: false,
     botInfo: undefined,
     setupFailure: null,
+    setupDone: new Set(),
     movedGroup: null,
     sending: false,
     again: false,
@@ -87,36 +91,42 @@ async function setUp(telegram: Telegram, retryIn: number): Promise<void> {
   const state = getState();
   const { appUrl } = telegram;
   const api = telegramApi(telegram);
+  let pause: number | null = null;
   try {
     state.botInfo = await api.getMe();
+    state.setupFailure = null;
     // Without an address this is a developer's computer, and the bot belongs
     // to the real server.
     if (appUrl) {
-      await api.setWebhook(`${appUrl}/api/telegram/webhook`, {
-        secret_token: webhookSecret(telegram),
-        allowed_updates: ["message"],
-      });
-      await api.setChatMenuButton({
-        menu_button: {
-          type: "web_app",
-          text: messages.telegram.bot.menuButton,
-          web_app: { url: `${appUrl}/` },
-        },
-      });
-      await api.setMyCommands(
-        [{ command: "start", description: messages.telegram.bot.startCommand }],
-        { scope: { type: "all_private_chats" } },
+      const { failure, retry, retryAfterSeconds } = await setUpBot(
+        api,
+        { ...telegram, appUrl },
+        getDb(),
+        state.setupDone,
       );
+      state.setupFailure = failure;
+      if (retry) pause = Math.max(retryIn, retryAfterSeconds * SECOND);
     }
-    state.setupFailure = null;
   } catch (error) {
     logTelegramError("bot setup", error);
     state.setupFailure = readFailure(error).failure;
-    setTimeout(
-      () => void setUp(telegram, Math.min(retryIn * 2, LAST_RETRY)),
-      retryIn,
-    ).unref();
+    pause = retryIn;
   }
+  if (pause === null) return;
+  setTimeout(
+    () => void setUp(telegram, Math.min(retryIn * 2, LAST_RETRY)),
+    pause,
+  ).unref();
+}
+
+/**
+ * Gives a chat the menu of customers back, in the background. Also for whoever
+ * presses the button of the panel without being an admin any more.
+ */
+export function takeAdminMenuAway(chatId: number): void {
+  const telegram = getTelegram();
+  if (!telegram) return;
+  void showMenu(telegramApi(telegram), telegram, chatId, { admin: false });
 }
 
 /* Sending */
@@ -136,13 +146,7 @@ export function wakeSender(): void {
 async function sendQueued(telegram: Telegram, state: State): Promise<void> {
   state.sending = true;
   try {
-    const api = telegramApi(telegram);
-    const sender: Sender = {
-      telegram,
-      movedGroup: state.movedGroup,
-      send: (chatId, { html, button }) =>
-        api.sendMessage(chatId, html, messageOptions(button)),
-    };
+    const sender = createSender(telegram, state.movedGroup);
     while (state.again && Date.now() >= state.pausedUntil) {
       state.again = false;
       const { pausedUntil } = await sendDueMessages(getDb(), sender);
@@ -213,6 +217,17 @@ export function readTelegramUser(
     : fail({ code: "telegram_login_failed" });
 }
 
+/** The same for the admin panel, where the data has to be there and fresh. */
+export function readTelegramAdmin(
+  request: Request,
+): Result<TelegramUser, TelegramLoginError> {
+  const initData = request.headers.get(INIT_DATA_HEADER);
+  const telegram = getTelegram();
+  return initData !== null && telegram
+    ? verifyInitData(initData, telegram, new Date(), MAX_ADMIN_AGE)
+    : fail({ code: "telegram_login_failed" });
+}
+
 /* What the pages show */
 
 /** "https://t.me/name", or null while the bot cannot answer there. */
@@ -221,6 +236,18 @@ export function botLink(): string | null {
   return getTelegram()?.appUrl && botInfo
     ? `https://t.me/${botInfo.username}`
     : null;
+}
+
+/** Opens the bot, which asks for the receipt of this order. */
+export function payLink(orderCode: string): string | null {
+  const link = botLink();
+  return link && `${link}?start=${payPayload(orderCode)}`;
+}
+
+/** Connects the Telegram account of whoever opens it first. */
+export function adminLink(code: string): string | null {
+  const link = botLink();
+  return link && `${link}?start=${ADMIN_PAYLOAD}${code}`;
 }
 
 export type TelegramStatus = {

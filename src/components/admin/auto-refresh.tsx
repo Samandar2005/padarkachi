@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { messages } from "@/messages";
+import { SignInAgain } from "./sign-in-again";
 
 const EVERY = 30_000;
 
-/** Brings in new orders while the tab is being looked at. */
+/** Brings in new orders and receipts while the tab is being looked at. */
 export function AutoRefresh() {
   const router = useRouter();
   const [state, setState] = useState<"ok" | "signed_out" | "offline">("ok");
@@ -41,11 +42,12 @@ export function AutoRefresh() {
       {state === "offline" ? (
         <p>{messages.admin.offline}</p>
       ) : (
-        <p>
-          <a className="link" href="/admin/kirish" target="_blank">
-            {messages.admin.signInLink}
-          </a>
-        </p>
+        <SignInAgain
+          onDone={() => {
+            setState("ok");
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

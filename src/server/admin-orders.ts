@@ -18,6 +18,7 @@ import {
   orders,
   orderStatus,
   orderStatusHistory,
+  payments,
   productVariants,
 } from "@/db/schema";
 import type { AdminOrder, AdminOrderPage } from "./admin-types";
@@ -33,13 +34,14 @@ import {
   type OrderStatus,
   type StatusChangeError,
 } from "./orders";
+import { receiptsByOrder } from "./receipts";
 import { fail, type Result } from "./result";
 import { anywhere, containsWords, pageNumber, searchWords } from "./search";
 
 const PAGE_SIZE = 30;
 
-/** Work to do, so what is picked up first comes first. */
-const WAITING: OrderStatus[] = ["new", "confirmed", "ready"];
+/** Work to do, so what is wanted first comes first. */
+const WAITING: OrderStatus[] = ["new", "confirmed", "on_the_way"];
 
 /** An order number, a part of a phone number, or a part of a name. */
 function orderMatches(search: string): SQL | undefined {
@@ -92,8 +94,10 @@ export async function listAdminOrders(
       pickupAt: orders.pickupAt,
       createdAt: orders.createdAt,
       total: orders.total,
+      payment: payments.status,
     })
     .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
     .where(where)
     .orderBy(
       ...(status && WAITING.includes(status)
@@ -147,8 +151,12 @@ export async function getAdminOrder(
       note: orders.note,
       cardText: orders.cardText,
       cancelReason: orders.cancelReason,
+      deliveryAddress: orders.deliveryAddress,
+      deliveryPrice: orders.deliveryPrice,
+      payment: payments.status,
     })
     .from(orders)
+    .innerJoin(payments, eq(payments.orderId, orders.id))
     .where(eq(orders.id, id));
   if (!order) return null;
 
@@ -174,11 +182,18 @@ export async function getAdminOrder(
     .leftJoin(admins, eq(admins.id, orderStatusHistory.changedByAdminId))
     .where(eq(orderStatusHistory.orderId, id))
     .orderBy(asc(orderStatusHistory.id));
-  return { ...order, items, history, nextStatuses: NEXT_STATUSES[order.status] };
+  const sent = await receiptsByOrder(db, [id]);
+  return {
+    ...order,
+    items,
+    receipts: sent.get(id) ?? [],
+    history,
+    nextStatuses: NEXT_STATUSES[order.status],
+  };
 }
 
 const statusInput = z.discriminatedUnion("to", [
-  z.object({ to: z.enum(["confirmed", "ready", "picked_up"]) }),
+  z.object({ to: z.enum(["confirmed", "on_the_way", "delivered"]) }),
   // A missing reason is a bad reason, which `changeOrderStatus` refuses.
   z.object({ to: z.literal("cancelled"), reason: z.string().catch("") }),
 ]);
