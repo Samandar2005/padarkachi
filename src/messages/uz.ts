@@ -1,0 +1,114 @@
+import { cart } from "./uz/cart";
+import { catalog } from "./uz/catalog";
+import { home } from "./uz/home";
+
+/** All interface text, in Uzbek (Latin). A new language is a file of this shape. */
+export const uz = {
+  meta: {
+    title: "PADARKA UZ",
+    description: "Sovg‘alar olami",
+  },
+  common: {
+    loading: "Yuklanmoqda...",
+    price: (amount: string) => `${amount}\u00a0so‘m`,
+    priceFrom: (amount: string) => `${amount}\u00a0so‘mdan`,
+    notFoundTitle: "Bu sahifa topilmadi",
+    notFoundText: "Havola eskirgan yoki noto‘g‘ri yozilgan bo‘lishi mumkin.",
+    toHome: "Bosh sahifaga",
+    failedTitle: "Sahifa ochilmadi",
+    failedText: "Internetni tekshirib, qayta urinib ko‘ring.",
+    retry: "Qayta urinish",
+  },
+  nav: {
+    main: "Asosiy menyu",
+    skip: "Asosiy qismga o‘tish",
+    home: "PADARKA UZ, bosh sahifa",
+    builder: "To‘plam yig‘ish",
+    catalog: "Katalog",
+    shop: "Do‘kon manzili",
+    search: "Qidirish",
+    menu: "Menyu",
+    close: "Yopish",
+    cart: (count: number) =>
+      count === 0 ? "Savat, bo‘sh" : `Savat, ${count} ta mahsulot`,
+  },
+  shop: {
+    title: "Do‘kon",
+    address: "Manzil",
+    hours: "Ish vaqti",
+    contact: "Aloqa",
+    unknown: "Tez orada yoziladi",
+    everyDay: "Har kuni",
+    closed: "Dam olish kuni",
+    weekdaysShort: ["Du", "Se", "Chor", "Pay", "Ju", "Sha", "Yak"],
+    weekdays: [
+      "dushanba",
+      "seshanba",
+      "chorshanba",
+      "payshanba",
+      "juma",
+      "shanba",
+      "yakshanba",
+    ],
+    months: [
+      "yanvar",
+      "fevral",
+      "mart",
+      "aprel",
+      "may",
+      "iyun",
+      "iyul",
+      "avgust",
+      "sentabr",
+      "oktabr",
+      "noyabr",
+      "dekabr",
+    ],
+  },
+  product: {
+    outOfStock: "Sotuvda yo‘q",
+    toCart: "Savatga",
+    choose: "Tanlash",
+    inCart: "Savatda ✓",
+    toCartLabel: (name: string) => `${name}: savatga solish`,
+    inCartLabel: (name: string) => `${name} savatda, savatni ochish`,
+    chooseLabel: (name: string) => `${name}: turini tanlash`,
+    added: (name: string) => `${name} savatga tushdi`,
+    cartFull: "Savat to‘ldi. Avval bu buyurtmani rasmiylashtiring.",
+    discount: (percent: number) => `−${percent}%`,
+    oldPrice: "Oldingi narxi",
+  },
+  home,
+  catalog,
+  cart,
+  /** Keyed by the error code that the API returns. */
+  errors: {
+    // Any request
+    forbidden_origin: "So‘rov boshqa saytdan yuborilgan.",
+    unsupported_media_type: "So‘rov JSON ko‘rinishida bo‘lishi kerak.",
+    payload_too_large: "So‘rov hajmi juda katta.",
+    invalid_json: "So‘rovni o‘qib bo‘lmadi.",
+    invalid_input: "Ma’lumotlar to‘liq emas yoki noto‘g‘ri kiritilgan.",
+    rate_limited: "Urinishlar juda ko‘p. Birozdan keyin qayta urinib ko‘ring.",
+    internal_error: "Xatolik yuz berdi. Birozdan keyin qayta urinib ko‘ring.",
+    // Orders
+    order_not_found: "Buyurtma topilmadi.",
+    items_unavailable:
+      "Savatdagi ba’zi mahsulotlar tugagan yoki yetarli emas. Savatni tekshiring.",
+    total_changed: "Narxlar o‘zgardi. Yangi summani tekshirib, tasdiqlang.",
+    idempotency_key_reused:
+      "Bu buyurtma avval boshqa ma’lumot bilan yuborilgan. Sahifani yangilang.",
+    too_many_new_orders:
+      "Bu raqamda tasdiqlanmagan buyurtmalar ko‘p. Avval ular tasdiqlanishini kuting.",
+    pickup_too_soon: "Olib ketish vaqti kamida 1 soatdan keyin bo‘lishi kerak.",
+    pickup_too_late: "Olib ketish vaqti ko‘pi bilan 30 kun ichida bo‘lishi kerak.",
+    shop_closed: "Tanlangan vaqtda do‘kon yopiq. Boshqa vaqtni tanlang.",
+    invalid_cancel_reason: "Bekor qilish sababini yozing (300 belgigacha).",
+    invalid_transition: "Buyurtmani bu holatga o‘tkazib bo‘lmaydi.",
+    // Admin login
+    invalid_credentials: "Login yoki parol noto‘g‘ri.",
+    unauthorized: "Avval tizimga kiring.",
+  },
+};
+
+export type Messages = typeof uz;

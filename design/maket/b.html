@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>B: Olam</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Onest:wght@400;500;600&display=block"><link rel="stylesheet" href="base.css">
+<style>
+:root{--ink:#1d1826}
+body{background:#1d1826}
+.hero{position:relative;height:67.4vw;overflow:hidden;background:linear-gradient(#1d1826,#241d30)}
+.sc{position:absolute;width:110vw;left:-10vw;top:5vw;aspect-ratio:2720/1530}
+.sc>img:first-child,.sc>.mob{width:100%;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 78%,transparent)}
+.sc>.mob{display:none}
+.hero h1{position:absolute;top:13.7vw;left:4.45vw;right:4.45vw;font-size:10.2vw;letter-spacing:.035em;text-transform:uppercase;display:flex;justify-content:space-between;white-space:nowrap}
+.hero h1 span:last-child{margin-right:-.035em}
+.lead{position:absolute;top:24.6vw;left:4.45vw;display:flex;gap:28px;align-items:center;font-size:19px;line-height:1.45}.lead p{width:340px}
+.hot{position:absolute;display:flex;align-items:center;gap:10px;height:52px;padding:0 22px 0 8px;border-radius:99px;background:#1d1826d9;font-weight:500;font-size:17px;white-space:nowrap}
+.hot i{width:36px;height:36px;border-radius:50%;background:var(--powder);display:grid;place-items:center}
+.hot i::before{content:"";width:10px;height:10px;border-radius:50%;background:#1d1826}
+.lip{position:absolute;width:15%;left:44.5%;top:57%}
+.say{padding:70px 0 130px;text-align:center}
+.say .q{font-size:clamp(36px,5.7vw,84px);line-height:1.28;max-width:1180px;margin:auto}
+.say u{text-decoration:none;color:#f3b9ae;border-bottom:2px solid #f3b9ae;padding-bottom:.02em;white-space:nowrap}
+.say u::after{content:"";display:inline-block;width:.2em;height:.2em;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 .06em .16em .2em}
+.moons{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:30px;align-items:center;margin-top:90px}
+.moon{position:relative;padding-bottom:4px}
+.moon::before{content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);width:88%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fbe7dd,#e8b9b0 58%,#a9707c)}
+.moon:nth-child(2)::before{background:radial-gradient(circle at 36% 30%,#fff3e6,#f0cfb8 58%,#c48b86)}
+.moon img{position:relative;width:86%;margin:auto}
+.moon:nth-child(1),.moon:nth-child(3){transform:translateY(50px)}
+.moon h3{font-size:20px;margin-top:-4px}
+.far{padding:120px 0 90px;background:linear-gradient(#1d1826,#4a2b43 55%,#8a5267);position:relative}
+.sky{position:relative;height:850px;margin-top:20px}
+.it{position:absolute;width:300px}
+.it img{width:100%}.it div{display:flex;justify-content:space-between;gap:10px;align-items:start;border-top:1px solid #ffffff55;padding-top:14px}
+.it .price{text-align:right}
+.road{position:relative;background:#e9c3b9;color:#1d1826;padding:110px 0 120px;overflow:hidden}
+.road .rb{width:1720px;margin:-90px 0 -120px 50%;transform:translateX(-50%)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:50px;position:relative}
+.steps .d{font-size:44px;margin-bottom:10px}
+.tg{background:#1d1826;padding:110px 0}.tg .w{display:flex;justify-content:space-between;align-items:end;gap:40px}
+.tg p{font-size:18px;max-width:420px;margin-top:18px;color:#cfc3d0}
+@media(max-width:760px){
+ .hero{height:880px}.sc{width:118vw;left:-9vw;top:62px;aspect-ratio:1530/2720}
+ .sc>img:first-child{display:none}.sc>.mob{display:block}
+ .hero h1{display:block;top:94px;left:20px;font-size:18.4vw;line-height:.92;letter-spacing:0}.hero h1 span{display:block}
+ .lead{top:236px;left:20px;right:20px}.lead p{width:206px;font-size:16px}.lead .btn{position:absolute;top:556px;left:0;right:0}
+ .hot{height:46px;font-size:15px;padding-right:16px}.hot i{width:32px;height:32px}
+ .h1{left:12%!important;top:55.5%!important}.h2{left:50%!important;top:49%!important}.h3{left:51%!important;top:72.5%!important}.lip{width:30%;left:33%;top:57%}
+ .say{padding:40px 0 80px}.moons{gap:6px;margin-top:56px;grid-template-columns:1fr 1fr 1fr}.moon h3{font-size:15px}.moon .price{font-size:13px}.moon:nth-child(1),.moon:nth-child(3){transform:translateY(26px)}
+ .moon img{width:104%;margin-left:-2%}.moon::before{width:100%}
+ .far{padding:80px 0 60px}.sky{height:auto;display:grid;grid-template-columns:1fr 1fr;gap:30px 16px;margin-top:10px}.it{position:static;width:auto!important}.it:nth-child(2n){margin-top:56px}.it div{display:block}.it .price{text-align:left;font-size:15px}.it h3{font-size:16px}
+ .road{padding:74px 0}.road .rb{width:900px;margin:-40px 0 -50px 50%}.steps{grid-template-columns:1fr;gap:24px}.steps .d{font-size:36px;margin-bottom:4px}
+ .tg{padding:74px 0}.tg .w{display:block}.tg .btn{margin-top:26px}
+}
+</style></head><body>
+<header></header>
+<section class="hero"><div class="sc"><img data-i="scene"><img class="mob" data-i="sceneM"><img class="lip" data-i="lips">
+<a class="hot h1" style="left:21.5%;top:58%"><i></i>Gullar</a><a class="hot h2" style="left:58.6%;top:49%"><i></i>Atirlar</a><a class="hot h3" style="left:35%;top:74%"><i></i>Kosmetika</a></div>
+<h1><span>Sovg'alar</span><span>olami</span></h1>
+<div class="lead"><p>Bu olamni kezing: har bir narsa sovg'a bo'la oladi.</p><a class="btn">Sayrni boshlash</a></div></section>
+
+<section class="say"><div class="w"><div class="d q">Men <u>onamga</u> <u>350 000 so'mgacha</u> <u>gul</u> izlayapman</div>
+<div class="moons"><div class="moon"><img data-i="tulips"><h3>Oq lolalar</h3><span class="price">210 000 so'm</span></div><div class="moon"><img data-i="hatbox"><h3>Qutidagi gullar</h3><span class="price">320 000 so'm</span></div><div class="moon"><img data-i="roses"><h3>Qizil atirgullar</h3><span class="price">180 000 so'mdan</span></div></div></div></section>
+
+<section class="far"><div class="w"><h2>Yangi kelganlar</h2><div class="sky">
+<a class="it" style="left:0;top:90px;width:330px"><img data-i="perfume"><div><h3>Gulli atir</h3><span class="price">350 000 so'mdan</span></div></a>
+<a class="it" style="left:380px;top:300px;width:280px"><img data-i="lips"><div><h3>Lab bo'yog'i</h3><span class="price">95 000 so'm</span></div></a>
+<a class="it" style="left:700px;top:0;width:300px"><img data-i="care"><div><h3>Parvarish to'plami</h3><span class="price">275 000 so'm</span></div></a>
+<a class="it" style="right:0;top:250px;width:310px"><img data-i="wood"><div><h3>Yog'ochli atir</h3><span class="price">560 000 so'mdan</span></div></a></div></div></section>
+
+<section class="road"><div class="w"><h2>Lenta sizni do'kongacha olib boradi</h2></div><img class="rb" data-i="ribbon"><div class="w steps"><div><div class="d">Tanlaysiz</div>Ism va telefon kifoya, ro'yxatdan o'tish shart emas.</div><div><div class="d">Vaqt belgilaysiz</div>Tabriknomaga yoziladigan matnni ham qoldirasiz.</div><div><div class="d">Olib ketasiz</div>To'lov ham do'konda.</div></div></section>
+<section class="tg"><div class="w"><div><h2>Shu olam Telegram'da ham bor</h2><p>Botda buyurtma berasiz. Sovg'angiz tayyor bo'lsa, xabar o'sha yerga keladi.</p></div><a class="btn">Botni ochish</a></div></section>
+<footer></footer><script src="base.js"></script></body></html>

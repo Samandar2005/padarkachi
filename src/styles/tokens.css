@@ -1,0 +1,136 @@
+/*
+ * PADARKA UZ, "Olam" design system: raw values and their meaning.
+ * Components use only the meaning tokens (--bg, --text, --action ...), so the
+ * same button works on every surface. Rules: design/DIZAYN.md
+ */
+@layer tokens, base, ui;
+
+@layer tokens {
+  :root {
+    /* Palette */
+    --night: #1d1826;
+    --plum: #2b2136;
+    --berry: #5b3350;
+    --dusk: #4a2b43;
+    --mauve: #8a5267;
+    --powder: #e2c6c0;
+    --blush: #e9c3b9;
+    --rose: #f3b9ae;
+    --milk: #f4eeeb;
+    --card: #f7efe2;
+    --wine: #6d1a33;
+
+    /* Skies: only for full-width sections */
+    --sky-dusk: linear-gradient(var(--night), var(--dusk) 62%, var(--mauve));
+    --moonlight: radial-gradient(circle at 36% 30%, #fff3e9, #ecc0b6 58%, #b07a86);
+
+    /* Type */
+    --font-display: var(--font-forum, "Forum"), "Times New Roman", serif;
+    --font-text: var(--font-onest, "Onest"), "Segoe UI", sans-serif;
+    --font-hand: var(--font-marck, "Marck Script"), cursive;
+    --size-hero: clamp(72px, 10.2vw, 196px);
+    --size-title: clamp(38px, 5vw, 74px);
+    --size-heading: clamp(28px, 2.9vw, 42px);
+    --size-sum: clamp(27px, 2.4vw, 34px);
+    --size-lead: 20px;
+    --size-body: 17px;
+    --size-small: 15px;
+
+    /* Space */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+    --space-8: 72px;
+    --section: clamp(70px, 8vw, 110px);
+    --page: 1312px;
+    --gutter: 20px;
+
+    /* Shape */
+    --round-control: 16px;
+    --round-card: 20px;
+    --round-panel: 30px;
+    --round-pill: 99px;
+    --tap: 48px;
+    --shadow-panel: 0 24px 60px #1d182677;
+    --shadow-float: 0 10px 30px #0006;
+
+    /* Motion */
+    --fast: 0.2s ease;
+    --move: 0.45s ease;
+    --drop: 0.6s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+
+  /* Night: the shop itself, on the site and in Telegram */
+  :root,
+  [data-surface="night"] {
+    color-scheme: dark;
+    --bg: var(--night);
+    --surface: var(--plum);
+    --selected: var(--berry);
+    --text: var(--milk);
+    --muted: #cbbccb;
+    --line: #ffffff2b;
+    --edge: #9686a3;
+    --accent: var(--rose);
+    --action: var(--powder);
+    --on-action: var(--night);
+    --action-hover: #fff;
+    --on-action-hover: var(--night);
+    --off: #4b3f57;
+    --on-off: #d9ccd8;
+    --focus: #fff;
+    --good: #a5d9b9;
+    --wait: #f2cf8a;
+    --bad: #ff918c;
+  }
+
+  /* Blush: one calm explaining section per page */
+  [data-surface="blush"] {
+    color-scheme: light;
+    --bg: var(--blush);
+    --surface: #f4dcd5;
+    --selected: #fff;
+    --text: var(--night);
+    --muted: #57404d;
+    --line: #1d182633;
+    --edge: #7a5c68;
+    --accent: var(--wine);
+    --action: var(--night);
+    --on-action: var(--milk);
+    --action-hover: var(--wine);
+    --on-action-hover: #fff;
+    --off: #d3a9a0;
+    --on-off: #4a3540;
+    --focus: var(--night);
+    --good: #17492d;
+    --wait: #5c3a00;
+    --bad: #8a1226;
+  }
+
+  /* Paper: the admin panel, read all day long */
+  [data-surface="paper"] {
+    color-scheme: light;
+    --bg: #f8f3f1;
+    --surface: #fff;
+    --selected: #f6dfd9;
+    --text: var(--night);
+    --muted: #665766;
+    --line: #1d182621;
+    --edge: #8b7a88;
+    --accent: var(--wine);
+    --action: var(--night);
+    --on-action: var(--milk);
+    --action-hover: var(--wine);
+    --on-action-hover: #fff;
+    --off: #e4dadb;
+    --on-off: #5f5260;
+    --focus: var(--wine);
+    --good: #1c5b39;
+    --wait: #734800;
+    --bad: #a01a30;
+  }
+}

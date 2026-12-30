@@ -1,0 +1,88 @@
+/** Text of the home page. */
+export const home = {
+  /** Short names by category slug; others use their own name. */
+  kinds: {
+    gullar: "Gul",
+    atirlar: "Atir",
+    kosmetika: "Kosmetika",
+  } as Record<string, string>,
+  hero: {
+    title: ["Sovg‘alar", "olami"],
+    lead: "Tayyor sovg‘a tanlang yoki qutini o‘zingiz to‘ldiring.",
+    toBuilder: "To‘plam yig‘ish",
+    toFinder: "Tayyor sovg‘alar",
+  },
+  builder: {
+    title: "Qutini o‘zingiz to‘ldiring",
+    lead: "Yoqqan narsani bosing, u qutiga tushadi. Narx o‘zi qo‘shiladi.",
+    tabs: "To‘plam bo‘limlari",
+    greetingTab: "Tabriknoma",
+    boxLabel: "Quti ichida",
+    boxEmpty: "Quti hozircha bo‘sh",
+    takeOut: "Qutidan olish",
+    takeOutLabel: (name: string) => `${name}: qutidan olish`,
+    add: "Qo‘shish",
+    added: "Qutida ✓",
+    variant: (name: string) => `${name}: turi`,
+    greetingLabel: "Kartochkaga nima deb yozamiz?",
+    greetingExample: "Masalan: Opajon, sog‘ bo‘ling!",
+    greetings: ["Tug‘ilgan kuning muborak!", "Yaxshi ko‘raman", "Rahmat sizga"],
+    total: "Jami",
+    count: (items: number, greeting: boolean) =>
+      `${items} ta narsa${greeting ? " va tabrik" : ""}`,
+    boxPrice: (price: string) => `Quti va lenta: ${price}`,
+    noBox: "Sovg‘alar qutisiz beriladi",
+    toCart: "Savatga solish",
+    inCart: "Savatda ✓",
+    saved: "To‘plam savatga tushdi",
+    openCart: "Savatni ochish",
+    nothing: "Hozircha to‘plamga soladigan narsa yo‘q.",
+    toCatalog: "Katalogni ko‘rish",
+    hints: {
+      saved: "To‘plam savatda. Xohlasangiz, yana bittasini yig‘ing.",
+      full: "Quti to‘ldi: unga ko‘pi bilan 6 ta narsa sig‘adi.",
+      startWithFlowers: "Guldan boshlasangiz oson bo‘ladi.",
+      start: "Yoqqan narsangizdan boshlang.",
+      addFlowers: "Yoniga gul ham qo‘shasizmi?",
+      addPerfume: "Yoniga atir ham qo‘shasizmi?",
+      addCosmetics: "Yana krem yoki lab bo‘yog‘i qo‘shasizmi?",
+      writeGreeting: "Endi ikki og‘iz tabrik yozib qo‘ying.",
+      ready: "To‘plam tayyor, savatga solsangiz bo‘ladi.",
+    },
+  },
+  finder: {
+    title: "Tayyor sovg‘alar",
+    // "Menga [gul] kerak, narxi [350 000 so‘mgacha]"
+    before: "Menga",
+    middle: "kerak,",
+    priceBefore: "narxi",
+    kind: "Sovg‘a turi",
+    maxPrice: "Eng yuqori narx",
+    anyKind: "har xil sovg‘a",
+    anyPrice: "muhim emas",
+    upTo: (price: string) => `${price}gacha`,
+    found: (count: number) => `${count} ta sovg‘a ko‘rsatildi`,
+    nothing: "Bu narxda hozircha yo‘q.",
+    nothingAtAll: "Bu turdagi sovg‘alar hozircha yo‘q.",
+    cheapest: (price: string) => `Eng arzoni ${price}.`,
+    raise: "Shu narxgacha ko‘rsatish",
+    toCatalog: "Katalogda ko‘rish",
+  },
+  steps: {
+    title: "Sovg‘ani qanday olasiz?",
+    list: [
+      {
+        name: "1. Tanlaysiz",
+        text: "Ism va telefon kifoya, ro‘yxatdan o‘tish shart emas.",
+      },
+      {
+        name: "2. Vaqt belgilaysiz",
+        text: "Do‘konga keladigan kun va soatni o‘zingiz tanlaysiz.",
+      },
+      {
+        name: "3. Olib ketasiz",
+        text: "Sovg‘a tayyor turadi, to‘lov ham do‘konda.",
+      },
+    ],
+  },
+};

@@ -1,0 +1,179 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import type { Db } from "@/db/client";
+import {
+  categories,
+  productImages,
+  products,
+  productVariants,
+} from "@/db/schema";
+import { MAX_CART_LINES, MAX_LINE_QUANTITY } from "@/lib/cart-limits";
+import { invalidInput, type InvalidInput } from "./input";
+import { fail, ok, type Result } from "./result";
+
+const MAX_INTEGER = 2_147_483_647;
+
+export type CartItem = { variantId: number; quantity: number };
+
+/**
+ * Only ids and quantities are read; a price sent along is dropped. Lines with
+ * the same variant are merged and come out ordered by variant id.
+ */
+export const cartItems = z
+  .array(
+    z.object({
+      variantId: z.int().min(1).max(MAX_INTEGER),
+      quantity: z.int().min(1).max(MAX_LINE_QUANTITY),
+    }),
+  )
+  .min(1)
+  .max(MAX_CART_LINES)
+  .transform((items): CartItem[] => {
+    const quantities = new Map<number, number>();
+    for (const { variantId, quantity } of items) {
+      quantities.set(variantId, (quantities.get(variantId) ?? 0) + quantity);
+    }
+    return [...quantities]
+      .map(([variantId, quantity]) => ({ variantId, quantity }))
+      .sort((a, b) => a.variantId - b.variantId);
+  })
+  .refine((items) =>
+    items.every(({ quantity }) => quantity <= MAX_LINE_QUANTITY),
+  );
+
+type PricedItem = CartItem & {
+  productSlug: string;
+  productName: string;
+  variantLabel: string;
+  unitPrice: number;
+  lineTotal: number;
+};
+
+export type CartLine =
+  | (PricedItem & { problem: null })
+  | (PricedItem & { problem: { code: "insufficient_stock"; available: number } })
+  // Nothing about a hidden or deleted variant is told, not even its name.
+  | (CartItem & { problem: { code: "unavailable" } });
+
+export type LineProblem = NonNullable<CartLine["problem"]>;
+export type Cart = {
+  lines: CartLine[];
+  /** Of all lines that have a price, including those short of stock. */
+  total: number;
+};
+
+/**
+ * Prices merged cart items from the database. With `lock`, the variant rows
+ * stay locked until the transaction ends, so stock and price cannot change.
+ */
+export async function priceItems(
+  db: Db,
+  items: CartItem[],
+  { lock = false } = {},
+): Promise<Cart> {
+  const query = db
+    .select({
+      variantId: productVariants.id,
+      productSlug: products.slug,
+      productName: products.name,
+      variantLabel: productVariants.label,
+      unitPrice: productVariants.price,
+      stock: productVariants.stock,
+    })
+    .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .where(
+      and(
+        inArray(
+          productVariants.id,
+          items.map((item) => item.variantId),
+        ),
+        eq(productVariants.isActive, true),
+        eq(products.isActive, true),
+        eq(categories.isActive, true),
+      ),
+    )
+    // Rows are locked in this order. Everything that locks several variants
+    // goes by id, otherwise two transactions could wait for each other.
+    .orderBy(asc(productVariants.id));
+  const rows = await (lock
+    ? query.for("no key update", { of: productVariants })
+    : query);
+
+  const byId = new Map(rows.map((row) => [row.variantId, row]));
+  let total = 0;
+  const lines = items.map((item): CartLine => {
+    const row = byId.get(item.variantId);
+    if (!row) return { ...item, problem: { code: "unavailable" } };
+
+    const { stock, ...variant } = row;
+    const lineTotal = variant.unitPrice * item.quantity;
+    total += lineTotal;
+    return {
+      ...item,
+      ...variant,
+      lineTotal,
+      problem:
+        stock < item.quantity
+          ? { code: "insufficient_stock", available: stock }
+          : null,
+    };
+  });
+  return { lines, total };
+}
+
+const quoteInput = z.object({ items: cartItems });
+
+type CartImage = { path: string; alt: string };
+
+/** A line without a price has no image either: nothing about it is told. */
+export type QuotedLine =
+  | (Extract<CartLine, PricedItem> & { image: CartImage | null })
+  | Exclude<CartLine, PricedItem>;
+export type CartQuote = { lines: QuotedLine[]; total: number };
+
+async function imagesByVariant(db: Db, variantIds: number[]) {
+  if (variantIds.length === 0) return new Map<number, CartImage>();
+  const rows = await db
+    .selectDistinctOn([productVariants.id], {
+      variantId: productVariants.id,
+      path: productImages.path,
+      alt: productImages.alt,
+    })
+    .from(productVariants)
+    .innerJoin(
+      productImages,
+      eq(productImages.productId, productVariants.productId),
+    )
+    .where(inArray(productVariants.id, variantIds))
+    .orderBy(
+      productVariants.id,
+      asc(productImages.sortOrder),
+      asc(productImages.id),
+    );
+  return new Map(rows.map(({ variantId, ...image }) => [variantId, image]));
+}
+
+/** Current names, prices and availability for the cart kept in the browser. */
+export async function quoteCart(
+  db: Db,
+  input: unknown,
+): Promise<Result<CartQuote, InvalidInput>> {
+  const parsed = quoteInput.safeParse(input);
+  if (!parsed.success) return fail(invalidInput(parsed.error));
+  const { lines, total } = await priceItems(db, parsed.data.items);
+  const priced = lines.filter((line) => "unitPrice" in line);
+  const images = await imagesByVariant(
+    db,
+    priced.map((line) => line.variantId),
+  );
+  return ok({
+    lines: lines.map((line) =>
+      "unitPrice" in line
+        ? { ...line, image: images.get(line.variantId) ?? null }
+        : line,
+    ),
+    total,
+  });
+}

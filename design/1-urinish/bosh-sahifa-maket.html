@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PADARKA UZ bosh sahifa maketi</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Onest:wght@400;500;600&display=block">
+<style>
+:root{color-scheme:dark;--ink:#141112;--coal:#1f1a1b;--milk:#f4eeeb;--mute:#b9aaa6;--powder:#e2c6c0;--powder2:#c9a29b;--wine:#5a1c2b;--rose:#a8324b;--line:#3a3132}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--ink);color:var(--milk);font:400 17px/1.55 Onest,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.logo{font-family:Forum,"Times New Roman",serif;font-weight:400;line-height:1}
+h2{font-size:clamp(38px,4.6vw,66px);text-wrap:balance}
+a{color:inherit;text-decoration:none}
+.w{width:min(1312px,100% - 40px);margin-inline:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 30px;border-radius:99px;background:var(--powder);color:var(--ink);font:500 17px/1 Onest,sans-serif;white-space:nowrap;border:0}
+.btn.dark{background:var(--ink);color:var(--milk)}
+.btn.sm{min-height:46px;padding:0 20px;font-size:15px}
+
+header{position:absolute;inset:0 0 auto;z-index:5}
+header .w{display:flex;align-items:center;gap:40px;height:96px}
+.logo{font-size:29px;white-space:nowrap}
+nav{display:flex;gap:34px;margin-inline:auto;font-size:16px}
+.acts{display:flex;gap:10px}
+.ic{width:48px;height:48px;border-radius:50%;border:1px solid #ffffff38;display:grid;place-items:center;position:relative}
+.ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ic b{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;border-radius:11px;background:var(--powder);color:var(--ink);font:600 13px/22px Onest;text-align:center}
+.menu{display:none}
+
+.hero{position:relative;height:860px;overflow:hidden;background:linear-gradient(transparent 70%,#141112),radial-gradient(760px 640px at 76% 44%,#5b2b35 0,#2e1a1e 46%,transparent 100%),var(--ink)}
+.hero h1{position:absolute;top:190px;left:0;font-size:clamp(130px,12.1vw,176px);line-height:.9;text-transform:uppercase;letter-spacing:-.01em}
+.hero .w{position:relative;height:100%}
+.hero .fl{position:absolute;width:880px;right:-206px;bottom:-40px;max-width:none;-webkit-mask-image:linear-gradient(#000 80%,transparent 95%);mask-image:linear-gradient(#000 80%,transparent 95%)}
+.lead{position:absolute;left:0;top:590px;width:430px;font-size:20px;line-height:1.5}
+.lead .btn{margin-top:28px}
+
+.cats{padding:120px 0 40px}
+.cats h2{max-width:760px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:160px}
+.tile{position:relative;height:430px;border-radius:28px;padding:30px;display:flex;flex-direction:column;justify-content:flex-end}
+.tile h3{font-size:52px;position:relative}
+.tile p{position:relative;font-size:16px;margin-top:6px}
+.tile img{position:absolute;left:50%;transform:translateX(-50%);max-width:none}
+.t1{background:linear-gradient(#cfd2c4,#8f9a83 );color:var(--ink)}
+.t2{background:linear-gradient(#f0dad5,#d3a8a1);color:var(--ink)}
+.t3{background:linear-gradient(#8d2b42,#4d1725)}
+
+.new{padding:90px 0 120px}
+.head{display:flex;justify-content:space-between;align-items:end;gap:20px}
+.all{border-bottom:1px solid var(--powder);padding-bottom:4px;color:var(--powder);white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:110px}
+.card{background:linear-gradient(#c9a9a3,#f2e8e4 62%);color:var(--ink);border-radius:24px;padding:0 20px 20px;display:flex;flex-direction:column}
+.pic{position:relative;height:300px;margin-inline:-20px}
+.pic img{position:absolute;left:50%;bottom:-22px;width:350px;max-width:none;transform:translateX(-50%)}
+.pic::before,.res .p::before{content:"";position:absolute;left:18%;right:18%;bottom:2px;height:22px;background:radial-gradient(closest-side,#2b101566,transparent)}
+.card h3{font:500 18px/1.3 Onest;margin-top:20px}
+.card small{font-size:15px;color:#6b5a57;margin-top:4px}
+.buy{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:20px}
+.price{font-weight:600;font-size:17px;line-height:1.25;white-space:nowrap}
+
+.budget{background:var(--powder);color:var(--ink);padding:100px 0}
+.budget .w{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:60px;align-items:center}
+.budget p{margin-top:18px;max-width:400px;font-size:18px}
+.pills{display:grid;gap:10px;margin-top:32px;max-width:360px}
+.pill{min-height:58px;border-radius:99px;border:1.5px solid var(--ink);display:flex;align-items:center;padding:0 26px;font-weight:500}
+.pill.on{background:var(--ink);color:var(--milk);justify-content:space-between}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.res .p{position:relative;height:330px}
+.res img{position:absolute;left:50%;bottom:-20px;width:300px;max-width:none;transform:translateX(-50%)}
+.res div>h3{font:500 18px/1.3 Onest;text-align:center;margin-top:22px}
+.res span{display:block;text-align:center;font-weight:600;margin-top:4px}
+
+.pick{padding:110px 0}
+.pick .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:70px;align-items:center}
+.pick .box{position:relative;height:600px;border-radius:28px;background:radial-gradient(closest-side at 50% 52%,#a4606b,#5a1c2b 100%);overflow:hidden}
+.pick .box img{position:absolute;width:670px;max-width:none;left:47%;top:50%;transform:translate(-50%,-50%)}
+ol{list-style:none;padding:0;margin-top:44px}
+li{display:grid;grid-template-columns:58px 1fr;padding:24px 0;border-top:1px solid var(--line)}
+li b{font:400 38px/1 Forum,serif;color:var(--powder)}
+li h3{font:500 20px/1.3 Onest}
+li p{color:var(--mute);margin-top:4px}
+
+.tg{background:var(--wine);padding:90px 0}
+.tg .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:70px;align-items:center}
+.tg p.s{margin:18px 0 30px;max-width:440px;font-size:18px;color:#efd9d6}
+.msgs{display:grid;gap:12px;max-width:470px;justify-self:end;width:100%}
+.m{background:var(--milk);color:var(--ink);border-radius:20px 20px 20px 6px;padding:16px 20px;font-size:16px;line-height:1.45}
+.m time{float:right;color:#7b6a67;font-size:14px;margin-left:14px}
+.m strong{font-weight:600;display:block}
+
+footer{padding:70px 0 40px}
+footer .g{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:40px}
+footer .logo{font-size:56px}
+footer h3{font:500 16px/1.4 Onest;color:var(--mute);margin-bottom:10px}
+footer .n{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+
+@media(max-width:760px){
+ nav,.acts .srch{display:none}.menu{display:grid}
+ header .w{height:76px;justify-content:space-between}.logo{font-size:25px}
+ .hero{height:850px;background:linear-gradient(transparent 80%,#141112),radial-gradient(420px 380px at 60% 68%,#5b2b35 0,#2e1a1e 50%,transparent 100%),var(--ink)}
+ .hero h1{top:104px;font-size:18.6vw}
+ .lead{top:calc(120px + 37vw);width:100%;font-size:18px}.lead .btn{margin-top:20px}
+ .hero .fl{width:540px;right:-112px;bottom:-72px;-webkit-mask-image:linear-gradient(#000 70%,transparent 86%);mask-image:linear-gradient(#000 70%,transparent 86%)}
+ .cats{padding:72px 0 20px}
+ .tiles{grid-template-columns:1fr;gap:14px;margin-top:32px}
+ .tile{height:210px;overflow:hidden;padding:24px}.tile h3{font-size:38px}.t3 img{right:-40px;width:210px!important}.price{font-size:16px}.tile p{max-width:150px}
+ .tile img{left:auto!important;right:-22px;transform:none;width:225px!important;bottom:-34px!important}
+ .new{padding:64px 0 72px}
+ .cards{grid-template-columns:1fr 1fr;gap:64px 12px;margin-top:76px}
+ .card{border-radius:20px;padding:0 14px 14px}.pic{height:176px;margin-inline:-14px}.pic img{width:215px;bottom:-14px}
+ .card h3{font-size:16px;margin-top:16px}.card small{font-size:14px}
+ .buy{flex-direction:column;align-items:stretch;margin-top:auto;padding-top:14px}
+ .budget{padding:68px 0}.budget .w,.pick .w,.tg .w{grid-template-columns:1fr;gap:36px}
+ .res{gap:6px}.res .p{height:150px}.res img{width:155px;bottom:-12px}.res div>h3{font-size:15px;margin-top:14px}.res span{font-size:15px}
+ .pick{padding:68px 0}.pick .box{height:340px}.pick .box img{width:390px}ol{margin-top:28px}
+ .tg{padding:68px 0}.msgs{justify-self:stretch}
+ footer .g{grid-template-columns:1fr 1fr}footer .g>div:first-child{grid-column:1/-1}
+}
+</style></head><body>
+<header><div class="w"><a class="logo">PADARKA UZ</a>
+<nav><a>Gullar</a><a>Atirlar</a><a>Kosmetika</a><a>Do'kon manzili</a></nav>
+<div class="acts"><a class="ic srch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></a>
+<a class="ic"><svg viewBox="0 0 24 24"><path d="M5 8h14l1 12H4zM8.5 8a3.5 3.5 0 0 1 7 0"/></svg><b>2</b></a>
+<a class="ic menu"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></a></div></div></header>
+
+<section class="hero"><div class="w">
+<h1>Sovg'alar<br>olami</h1>
+<img class="fl" data-i="1">
+<div class="lead">Gullar, atirlar va kosmetika. Saytda tanlaysiz, do'kondan tayyor holda olib ketasiz.<br><a class="btn">Sovg'a tanlash</a></div>
+</div></section>
+
+<section class="cats"><div class="w"><h2>Nima sovg'a qilasiz?</h2>
+<div class="tiles">
+<a class="tile t1"><img data-i="3" style="width:430px;bottom:92px"><h3>Gullar</h3><p>Guldastalar va qutidagi gullar</p></a>
+<a class="tile t2"><img data-i="5" style="width:410px;bottom:96px"><h3>Atirlar</h3><p>30, 50 va 100 ml</p></a>
+<a class="tile t3"><img data-i="7" style="width:430px;bottom:92px"><h3>Kosmetika</h3><p>Parvarish va pardoz</p></a>
+</div></div></section>
+
+<section class="new"><div class="w"><div class="head"><h2>Yangi kelganlar</h2><a class="all">Hammasi</a></div>
+<div class="cards" id="cards"></div></div></section>
+
+<section class="budget"><div class="w"><div><h2>Qancha atrofida bo'lsin?</h2><p>Narxni belgilang, shu oraliqdagi sovg'alarni ko'rsatamiz.</p>
+<div class="pills"><a class="pill">200 000 so'mgacha</a><a class="pill on">200 000 – 500 000 so'm <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4.5 4.5L19 7"/></svg></a><a class="pill">500 000 so'mdan yuqori</a></div></div>
+<div class="res" id="res"></div></div></section>
+
+<section class="pick"><div class="w"><div class="box"><img data-i="9"></div>
+<div><h2>Tayyor holda olib ketasiz</h2><ol>
+<li><b>1</b><div><h3>Savatga yig'asiz</h3><p>Ism va telefon kifoya, ro'yxatdan o'tish shart emas.</p></div></li>
+<li><b>2</b><div><h3>Kun va vaqtni belgilaysiz</h3><p>Xohlasangiz, tabriknomaga yoziladigan matnni ham qoldirasiz.</p></div></li>
+<li><b>3</b><div><h3>Do'kondan olasiz</h3><p>To'lov ham o'sha yerda.</p></div></li></ol></div></div></section>
+
+<section class="tg"><div class="w"><div><h2>Telegram'da ham shu do'kon</h2><p class="s">Botda ham buyurtma berasiz. Buyurtmangiz tayyor bo'lsa, xabar o'sha yerga keladi.</p><a class="btn">Botni ochish</a></div>
+<div class="msgs"><div class="m"><time>14:05</time><strong>Buyurtmangiz tasdiqlandi</strong>Qizil atirgullar guldastasi, 25 dona</div><div class="m"><time>16:40</time><strong>Buyurtmangiz tayyor</strong>Bugun soat 18:00 da kutamiz</div></div></div></section>
+
+<footer><div class="w"><div class="g"><div><div class="logo">PADARKA UZ</div></div>
+<div><h3>Do'kon</h3>Toshkent<br>Manzil (kiritiladi)</div><div><h3>Ish vaqti</h3>Har kuni<br>09:00 – 21:00</div><div><h3>Aloqa</h3>Telefon (kiritiladi)<br>Instagram<br>Telegram</div></div>
+<div class="n">Maket: suratlar, narxlar va ish vaqti namuna uchun.</div></div></footer>
+<script>{
+const B='https://d8j0ntlcm91z4.cloudfront.net/user_3LkeW0Gj9VTqLexS8ajNx2NnXTq/hf_20261229_';
+const I={1:'232731_cbd1f744-34b6-4ab8-818e-9c463664f350.471ab4dff62b6a81e59f1ec90ceb4e3ec883d1cd9e3a4c8847c28b674124e156',2:'232731_29ffe853-e796-4d9b-a14b-58c6d37b0a92.72b4419ad6b2a1e6704428a0501172ebc258a818426431f05237c8e2f446048d',3:'232732_ebca92b8-77ae-4e46-a62c-c69b4c87e1e9.4b5781603b5551bce7d72196c837038cf0857bf7700827d4391ca53f1a6678a5',4:'232735_8057a96e-a937-40c5-a612-8aba09897a1e.7d14db30170d618b49a80e5600eae9c7b1d4dbad825316638d726ed0d5694bb4',5:'232735_dfcf5b24-d190-4238-bdf0-4eefb2b7ccc3.69d9cfd1a48e43b3297ba6672941e0d00d31ce3dfdd7a0acacfe2516044d3cd8',6:'232733_f4f968f5-dd7a-46d5-b69b-78d6120180d6.a97b997c7af549877844eb49d373ec62c91eaee093a91512855128a2151e2467',7:'232733_4e38e555-1d24-4669-aa53-e19174f99c77.128dacea239c61065a1528464202fffdd39c632f0704eb05a3117986f802a0ac',8:'232734_0b6d31e9-4015-4ed1-b46d-4b75e053bbcf.e4681d30545e14e483da54542bdba931380446839f60f854c547ec22bc316832',9:'232734_3f307d7d-5c8d-4723-8b63-805ae80c6d4a.4b78e14c839e4c97c7364b92bd15cfac3861e2a5a9c45edc00f54848a92f16fd'};
+document.getElementById('cards').innerHTML=[[4,'Qutidagi gullar','Standart',"320 000 so'm",'Savatga'],[6,"Yog'ochli atir",'50 yoki 100 ml',"560 000 so'mdan",'Tanlash'],[2,'Qizil atirgullar guldastasi','11, 25 yoki 51 dona',"180 000 so'mdan",'Tanlash'],[8,"Parvarish sovg'a to'plami",'Standart',"275 000 so'm",'Savatga']].map(c=>`<article class="card"><div class="pic"><img data-i="${c[0]}"></div><h3>${c[1]}</h3><small>${c[2]}</small><div class="buy"><span class="price">${c[3]}</span><a class="btn dark sm">${c[4]}</a></div></article>`).join('');
+document.getElementById('res').innerHTML=[[3,'Oq lolalar',"210 000 so'm"],[5,'Gulli atir, 30 ml',"350 000 so'm"],[8,"Parvarish to'plami","275 000 so'm"]].map(c=>`<div><div class="p"><img data-i="${c[0]}"></div><h3>${c[1]}</h3><span>${c[2]}</span></div>`).join('');
+document.querySelectorAll('[data-i]').forEach(e=>e.src=B+I[e.dataset.i]+'.png');
+const w=document.createTreeWalker(document.body,4);while(w.nextNode())if(w.currentNode.parentNode.nodeName!=='SCRIPT')w.currentNode.data=w.currentNode.data.replace(/([oOgG])'/g,'$1\u2018').replace(/'/g,'\u2019');
+}</script></body></html>

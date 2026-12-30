@@ -1,0 +1,212 @@
+/* The frame around every shop page. Layered, so page styles can override it. */
+@layer ui {
+  .site-header {
+    position: absolute;
+    z-index: 9;
+    inset: 0 0 auto;
+  }
+  .site-header > .page {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    height: 96px;
+  }
+  .site-header a,
+  .site-footer a,
+  .moon-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .site-header a:not(.btn, .icon-btn):hover,
+  .site-footer a:hover,
+  .moon-link:hover h3 {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.25em;
+  }
+  .site-header a.icon-btn:hover {
+    color: var(--on-action);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--tap);
+    font: 400 29px/1 var(--font-display);
+    white-space: nowrap;
+  }
+  .site-nav {
+    display: flex;
+    gap: 34px;
+    margin-inline: auto;
+    font-size: 16px;
+  }
+  .site-nav a {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+  .site-actions {
+    display: flex;
+    gap: 10px;
+  }
+  .phone-only {
+    display: none;
+  }
+  .phone-menu {
+    position: fixed;
+    inset: 0 0 auto;
+    width: 100%;
+    padding: 14px var(--gutter) var(--space-6);
+    border: 0;
+    border-radius: 0 0 var(--round-panel) var(--round-panel);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-panel);
+  }
+  .phone-menu::backdrop {
+    background: #1d1826b3;
+  }
+  .phone-menu .icon-btn {
+    margin-left: auto;
+  }
+  .phone-menu nav a {
+    display: flex;
+    align-items: center;
+    min-height: 60px;
+  }
+  .skip {
+    position: absolute;
+    z-index: 1;
+    top: 10px;
+    left: 10px;
+  }
+  .skip:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+  .site-header .skip {
+    color: var(--on-action);
+  }
+  main:focus {
+    outline: none;
+  }
+
+  /* Every page except the home page starts below the header. */
+  .inner {
+    padding-block: 136px var(--section);
+  }
+
+  .site-footer {
+    overflow: hidden;
+    padding: 70px 0 30px;
+  }
+  .site-footer-info {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 40px;
+  }
+  .site-footer h2 {
+    margin-bottom: var(--space-2);
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .site-footer-name {
+    margin-top: 70px;
+    font: 400 clamp(60px, 17.2vw, 248px) / 0.8 var(--font-display);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .toaster {
+    position: fixed;
+    z-index: 20;
+    bottom: 24px;
+    left: 50%;
+    translate: -50% 0;
+    pointer-events: none;
+  }
+  .toaster .toast {
+    animation: rise 0.3s ease;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(80px);
+      opacity: 0;
+    }
+  }
+
+  /* A grid of product cards */
+  .moons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 56px 26px;
+  }
+  .moon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .moon-link {
+    width: 100%;
+  }
+  .moon img {
+    height: auto;
+  }
+  .moon > :last-child {
+    margin-top: auto;
+  }
+  .moon-out {
+    min-height: var(--tap);
+    font-weight: 500;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 1000px) {
+    .moons {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+  @media (max-width: 760px) {
+    .site-header > .page {
+      justify-content: space-between;
+      height: 76px;
+    }
+    .site-nav {
+      display: none;
+    }
+    .phone-only {
+      display: grid;
+    }
+    .logo {
+      font-size: 22px;
+      gap: var(--space-2);
+    }
+    .logo img {
+      width: 36px;
+      height: 36px;
+    }
+    .site-actions {
+      gap: 6px;
+    }
+    .inner {
+      padding-top: 104px;
+    }
+    .site-footer-info {
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+    .moons {
+      grid-template-columns: 1fr 1fr;
+      gap: 38px 14px;
+    }
+  }
+}

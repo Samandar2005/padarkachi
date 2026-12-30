@@ -1,0 +1,152 @@
+/* Everything is placed in vw, so the words stay around the perfume bottle. */
+.hero {
+  position: relative;
+  height: 67.4vw;
+  overflow: hidden;
+}
+.title {
+  position: absolute;
+  z-index: 1;
+  top: 13.7vw;
+  right: 4.45vw;
+  left: 4.45vw;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.2vw;
+  white-space: nowrap;
+}
+.title span:last-child {
+  margin-right: -0.035em;
+}
+.lead {
+  position: absolute;
+  z-index: 1;
+  top: 23.7vw;
+  left: 4.45vw;
+  font-size: 19px;
+  line-height: 1.4;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: var(--space-4);
+}
+.ghost:not(:hover) {
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+
+.scene {
+  position: absolute;
+  top: 5vw;
+  left: -10vw;
+  width: 110vw;
+  aspect-ratio: 16 / 9;
+}
+.landscape {
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(transparent, #000 14%, #000 78%, transparent);
+}
+.lipstick {
+  position: absolute;
+  top: 57%;
+  left: 44.5%;
+  width: 15%;
+  height: auto;
+}
+.spot {
+  position: absolute;
+  color: var(--text);
+  text-decoration: none;
+}
+.flowers {
+  top: 59%;
+  left: 21%;
+}
+.perfumes {
+  top: 50%;
+  left: 58%;
+}
+.cosmetics {
+  top: 74%;
+  left: 32.5%;
+}
+
+@media (max-width: 1180px) and (min-width: 760.02px) {
+  .lead {
+    font-size: 16px;
+  }
+  /* Ends before the bottle. */
+  .lead p {
+    max-width: 45vw;
+  }
+  .spot {
+    transform: scale(0.8);
+  }
+}
+@media (max-width: 760px) {
+  .hero {
+    height: max(912px, 62px + 218vw);
+  }
+  .title {
+    top: 94px;
+    left: var(--gutter);
+    display: block;
+    font-size: 18.4vw;
+  }
+  .title span {
+    display: block;
+  }
+  .lead {
+    position: static;
+  }
+  .lead p {
+    position: absolute;
+    z-index: 1;
+    top: calc(102px + 33.9vw);
+    left: var(--gutter);
+    width: 215px;
+    font-size: 16px;
+  }
+  .actions {
+    position: absolute;
+    z-index: 1;
+    inset: auto var(--gutter) 26px;
+    flex-direction: column;
+    margin: 0;
+  }
+  .scene {
+    top: 62px;
+    left: -9vw;
+    width: 118vw;
+    aspect-ratio: 9 / 16;
+  }
+  .lipstick {
+    top: 58%;
+    left: 22%;
+    width: 28%;
+  }
+  .spot {
+    gap: 9px;
+    min-height: 52px;
+    padding-right: var(--space-4);
+    font-size: 15px;
+  }
+  .spot i {
+    width: 36px;
+    height: 36px;
+    font-size: 22px;
+  }
+  .flowers {
+    top: 53.5%;
+    left: 11%;
+  }
+  .perfumes {
+    top: 47%;
+    left: 47%;
+  }
+  .cosmetics {
+    top: 70.5%;
+    left: 46%;
+  }
+}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PADARKA UZ: dizayn tizimi</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Onest:wght@400;500;600&family=Marck+Script&display=block">
+<link rel="stylesheet" href="../../src/styles/tokens.css"><link rel="stylesheet" href="../../src/styles/ui.css">
+<style>
+.top{position:relative;min-height:min(760px,92vh);display:grid;align-content:end;overflow:hidden;padding-block:120px 70px;background:none}
+.top>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 30%;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.top::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,var(--night) 82%)}
+.top .page{position:relative;z-index:1}
+.top .lead{margin-top:20px}
+.jump{position:sticky;top:0;z-index:5;background:var(--night);border-bottom:1px solid var(--line)}
+.jump .page{display:flex;gap:6px;overflow-x:auto;padding-block:8px;scrollbar-width:none}
+.jump a{flex:none;display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:99px;color:var(--text);text-decoration:none;font-size:16px;white-space:nowrap}
+.jump a:hover{background:var(--surface)}
+section{scroll-margin-top:60px}
+.head{display:grid;gap:14px;margin-bottom:48px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}
+.stack{display:grid;gap:24px;align-content:start}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.sub{font-size:20px;font-weight:500;margin-bottom:18px}
+.hex{font-variant-numeric:tabular-nums;color:var(--muted);font-size:15px}
+
+.orbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px}
+.orb i{display:block;aspect-ratio:1;border-radius:50%;margin-bottom:14px;box-shadow:inset 0 0 0 1px #ffffff2b}
+.orb b{display:block;font-weight:500}
+.sky{height:220px;border-radius:30px;display:flex;align-items:end;padding:24px}
+.surfaces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.surfaces>div{padding:44px clamp(20px,3vw,44px) 48px;display:grid;gap:18px;align-content:start}
+
+.type{display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px 40px;align-items:baseline;padding-block:24px;border-top:1px solid var(--line)}
+.bars{display:flex;flex-wrap:wrap;align-items:end;gap:22px}.bars i{display:block;height:64px;background:var(--powder);margin-bottom:8px}
+.shapes{display:flex;flex-wrap:wrap;gap:22px}.shapes i{display:block;width:132px;height:92px;background:var(--plum);box-shadow:inset 0 0 0 1.5px var(--powder);margin-bottom:8px}
+.fall{position:relative;height:300px;overflow:hidden}.fall img{position:absolute;left:50%;translate:-50%}
+.fall .it{height:230px;top:0;animation:drop var(--drop)}.fall .bx{width:300px;top:165px}
+.states{display:grid;grid-template-columns:repeat(6,minmax(max-content,1fr));gap:20px 24px;align-items:center;overflow-x:auto;padding:6px 6px 14px;margin-inline:-6px}
+.states .small{color:var(--muted)}
+.moons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:56px 26px}
+.night-card{background:var(--surface);border-radius:30px;padding:32px}
+.shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px}
+.shot div{height:300px;border-radius:20px;display:grid;place-items:center;overflow:hidden;background:var(--surface);margin-bottom:14px}
+.shot img{height:270px}.shot b{display:block;font-weight:600}.yes{color:var(--good)}.no{color:var(--bad)}
+.mark{width:200px;aspect-ratio:1;border-radius:50%;background:var(--moonlight);color:var(--night);display:grid;place-items:center;font:400 118px/1 var(--font-display)}
+.mark span{translate:0 .03em}
+.words{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}.words>*{padding-block:16px;border-top:1px solid var(--line)}
+.view{position:relative;height:200px;border-radius:30px;overflow:hidden;display:grid;place-items:center}.view>img{position:absolute;width:1100px;max-width:none;left:-40px;top:-250px}.view .spot{position:relative}
+.demo-dialog{position:static;display:block;margin:0}
+@media(max-width:1000px){.two,.surfaces{grid-template-columns:minmax(0,1fr)}.moons,.shots{grid-template-columns:repeat(2,minmax(0,1fr))}.orbs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.type{grid-template-columns:1fr;gap:8px}.orbs{gap:22px 16px}.moons{gap:38px 14px}.shots{gap:26px 14px}.shot div{height:220px}.shot img{height:195px}.night-card{padding:20px}.head{margin-bottom:32px}.words{gap:0 20px}.states{grid-template-columns:repeat(6,max-content)}}
+</style></head><body>
+
+<header class="top"><img data-i="scene"><div class="page"><h1 class="hero-title">PADARKA UZ</h1><p class="lead">"Olam" dizayn tizimi: sayt, Telegram do'kon va admin panel shu qismlardan yig'iladi.</p></div></header>
+<nav class="jump" aria-label="Bo‘limlar"><div class="page"><a href="#rang">Ranglar</a><a href="#harf">Harflar</a><a href="#shakl">Shakl va harakat</a><a href="#tugma">Tugmalar</a><a href="#mahsulot">Mahsulot</a><a href="#forma">Formalar</a><a href="#buyurtma">Buyurtma</a><a href="#xabar">Xabarlar</a><a href="#admin">Admin</a><a href="#surat">Belgi va surat</a><a href="#soz">So'zlar</a></div></nav>
+
+<section class="section" id="rang"><div class="page"><div class="head"><h2 class="title">Shom rangi va atlas</h2><p class="lead">Fon doim tungi, atlas pushtisi esa bosiladigan narsaga ishora qiladi. Shuning uchun pushti tugma har joyda birinchi ko'rinadi.</p></div>
+<div class="orbs" id="orbs"></div>
+<div class="sky" style="background:var(--sky-dusk);margin-top:48px"><p>Shom osmoni: faqat butun kenglikdagi bo'limlar foni</p></div></div></section>
+
+<div class="surfaces">
+<div data-surface="night"><h3 class="heading">Tun</h3><p class="muted">Sayt va Telegram do'kon. Asosiy fon.</p><p>Narx: <b class="price">350 000 so'm</b></p><div class="row"><button class="btn btn-small">Savatga</button><button class="btn btn-small btn-line">Batafsil</button></div><div class="row"><span class="status status-ready">Tayyor</span><span class="status status-cancelled">Bekor qilindi</span></div></div>
+<div data-surface="blush"><h3 class="heading">Atlas</h3><p class="muted">Sahifada bitta tushuntiruvchi bo'lim uchun.</p><p>Narx: <b class="price">350 000 so'm</b></p><div class="row"><button class="btn btn-small">Savatga</button><button class="btn btn-small btn-line">Batafsil</button></div><div class="row"><span class="status status-ready">Tayyor</span><span class="status status-cancelled">Bekor qilindi</span></div></div>
+<div data-surface="paper"><h3 class="heading">Qog'oz</h3><p class="muted">Admin panel: kun bo'yi qulay o'qiladi.</p><p>Narx: <b class="price">350 000 so'm</b></p><div class="row"><button class="btn btn-small">Saqlash</button><button class="btn btn-small btn-line">Batafsil</button></div><div class="row"><span class="status status-ready">Tayyor</span><span class="status status-cancelled">Bekor qilindi</span></div></div></div>
+
+<section class="section" id="harf"><div class="page"><div class="head"><h2 class="title">Uch xil harf</h2><p class="lead">Forum sarlavha va katta summalar uchun, Onest o'qiladigan hamma narsa uchun, Marck Script faqat tabrik kartochkasida.</p></div>
+<div class="type"><p class="hex">Forum, eng katta<br>72 dan 196 gacha</p><p class="hero-title" style="font-size:clamp(52px,9vw,132px)">Sovg'alar</p></div>
+<div class="type"><p class="hex">Forum, bo'lim sarlavhasi<br>38 dan 74 gacha</p><p class="title">Qutini o'zingiz to'ldiring</p></div>
+<div class="type"><p class="hex">Forum, kichik sarlavha<br>28 dan 42 gacha</p><p class="heading">Vaqt belgilaysiz</p></div>
+<div class="type"><p class="hex">Forum, summa<br>27 dan 34 gacha</p><p class="sum">655 000 so'm</p></div>
+<div class="type"><p class="hex">Onest 400, kirish matni<br>20</p><p class="lead">Yoqqan narsani bosing, u qutiga tushadi.</p></div>
+<div class="type"><p class="hex">Onest 400, asosiy matn<br>17</p><p>Ism va telefon kifoya, ro'yxatdan o'tish shart emas. <b style="font-weight:500">Nomlar 500</b>, <b style="font-weight:600">narxlar 600</b> qalinlikda.</p></div>
+<div class="type"><p class="hex">Onest 400, izoh<br>15, eng kichik yozuv 14</p><p class="small muted">Do'kon har kuni 09:00 dan 21:00 gacha ochiq</p></div>
+<div class="type"><p class="hex">Marck Script, tabrik<br>28</p><p style="font:400 34px/1.2 var(--font-hand);color:var(--rose)">Opajon, sog' bo'ling!</p></div></div></section>
+
+<section class="section" id="shakl" style="padding-top:0"><div class="page"><div class="head"><h2 class="title">Shakl va harakat</h2></div><div class="two"><div class="stack"><div><h3 class="sub">Oraliqlar</h3><div class="bars" id="bars"></div></div>
+<div><h3 class="sub">Burchaklar</h3><div class="shapes"><div><i style="border-radius:16px"></i>Maydon 16</div><div><i style="border-radius:20px"></i>Qator 20</div><div><i style="border-radius:30px"></i>Panel 30</div><div><i style="border-radius:99px"></i>Tugma to'liq</div></div></div></div>
+<div><h3 class="sub">Qutiga tushish</h3><div class="fall"><img class="it" id="it" data-i="perfume"><img class="bx" data-i="box"></div><div class="row" style="margin-top:20px"><button class="btn btn-small btn-line" id="again">Yana ko'rish</button><p class="small muted" style="flex:1">Saytdagi yagona katta harakat. Qolgan hammasi 0,2 soniyalik rang almashishi.</p></div></div></div></div></section>
+
+<section class="section" id="tugma" style="padding-top:0"><div class="page"><div class="head"><h2 class="title">Tugmalar</h2><p class="lead">Bir ekranda bitta to'ldirilgan tugma. Yozuvi nima bo'lishini aytadi: "Savatga solish", "Buyurtma berish".</p></div>
+<div class="states" id="states"></div>
+<div class="two" style="margin-top:48px"><div><h3 class="sub">Manzaradagi ishora</h3><div class="view"><img data-i="scene"><button class="spot"><i>+</i><span><b>Gullar</b><small>180 000 so'mdan</small></span></button></div></div><div><h3 class="sub">Belgili tugmalar</h3><div class="row"><button class="icon-btn" aria-label="Qidirish"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button><button class="icon-btn" aria-label="Savat, 2 ta mahsulot"><svg class="icon" viewBox="0 0 24 24"><path d="M5 8h14l1 12H4zM8.5 8a3.5 3.5 0 0 1 7 0"/></svg><b class="count">2</b></button><button class="icon-btn" aria-label="Menyu"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button><button class="icon-btn" aria-label="Yopish"><svg class="icon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></div></div></div></section>
+
+<section class="section" id="mahsulot" style="background:var(--sky-dusk)"><div class="page"><div class="head"><h2 class="title">Mahsulot</h2><p class="lead">Har mahsulot o'z oyi oldida turadi. Oy tekis, mahsulot esa undan chiqib turadi.</p></div>
+<div class="moons"><article class="moon"><img data-i="tulips"><h3>Oq lolalar</h3><p>15 dona</p><span class="price">210 000 so'm</span><button class="btn btn-small btn-line">Savatga</button></article>
+<article class="moon"><img data-i="hatbox"><h3>Qutidagi gullar</h3><p>Standart</p><span class="price">320 000 so'm</span><button class="btn btn-small btn-line" aria-pressed="true">Savatda ✓</button></article>
+<article class="moon"><span class="moon-tag">−20%</span><img data-i="perfume"><h3>Gulli atir</h3><p>30 ml</p><span class="price">280 000 so'm <s>350 000 so'm</s></span><button class="btn btn-small btn-line">Savatga</button></article>
+<article class="moon is-out"><img data-i="roses"><h3>Qizil atirgullar</h3><p>11 dona</p><span class="price">180 000 so'm</span><button class="btn btn-small" disabled>Sotuvda yo'q</button></article></div>
+<div class="two" style="margin-top:80px;align-items:center"><div class="panel"><div class="tabs" role="tablist"><button role="tab" aria-selected="false" class="has">Gul</button><button role="tab" aria-selected="false">Atir</button><button role="tab" aria-selected="true" class="has">Kosmetika</button><button role="tab" aria-selected="false">Tabriknoma</button></div><p style="padding:16px 10px 12px" class="muted">Gul qutida. Yoniga atir qo'shasizmi?</p><div class="stack" style="gap:8px"><button class="pick" aria-pressed="false"><img data-i="cream"><span><b>Qo'l kremi</b><span class="small muted">75 ml</span><span class="price" style="display:block">65 000 so'm</span></span><i>Qo'shish</i></button><button class="pick" aria-pressed="true"><img data-i="lips"><span><b>Lab bo'yog'i</b><span class="small muted">Qizil</span><span class="price" style="display:block">95 000 so'm</span></span><i>Qutida ✓</i></button></div></div>
+<div class="stack"><h3 class="heading">To'plam yig'ish</h3><p>Tanlangan bo'lim tagida chiziq qoladi, tanlangan qator to'q rangga kiradi va tugmasi "Qutida ✓" bo'ladi.</p><div class="say" style="font-size:clamp(26px,3.4vw,46px)">Menga <select aria-label="Sovg‘a turi"><option>gul</option><option>atir</option><option>kosmetika</option></select> kerak</div></div></div></div></section>
+
+<section class="section" id="forma"><div class="page"><div class="head"><h2 class="title">Formalar</h2><p class="lead">Nomi doim maydon tepasida turadi. Xato matni nima qilish kerakligini aytadi.</p></div><div class="two">
+<div class="stack"><div class="field"><label for="f1">Ismingiz</label><input class="input" id="f1" autocomplete="off" placeholder="Masalan: Dilnoza"></div>
+<div class="field"><label for="f2">Telefon raqamingiz</label><input class="input" id="f2" value="+998 90 123" inputmode="tel" aria-invalid="true" aria-describedby="e2"><p class="error" id="e2">Raqam to'liq emas. Masalan: 90 123 45 67</p></div>
+<div class="field"><label for="f3">Tanlangan maydon</label><input class="input is-focus" id="f3" value="Dilnoza"></div>
+<div class="field"><label for="f4">Olib ketish kuni</label><select class="input" id="f4"><option>Juma, 8-yanvar</option><option>Shanba, 9-yanvar</option></select></div>
+<div class="field"><label for="f5">Yopiq maydon</label><input class="input" id="f5" value="O‘zgartirib bo‘lmaydi" disabled></div></div>
+<div class="stack"><fieldset style="border:0;padding:0"><legend class="group-name" style="margin-bottom:10px;padding:0">Olib ketish vaqti</legend><div class="choices"><label class="choice"><input type="radio" name="v" disabled>09:00</label><label class="choice"><input type="radio" name="v">12:00</label><label class="choice"><input type="radio" name="v">15:00</label><label class="choice"><input type="radio" name="v" checked>18:00</label><label class="choice"><input type="radio" name="v">20:00</label></div></fieldset>
+<div class="field"><label for="f6">Kartochkaga nima deb yozamiz?</label><textarea class="input" id="f6" aria-describedby="h6">Tug‘ilgan kuning muborak!</textarea><p class="help" id="h6">Bo'sh qoldirsangiz, kartochka qo'shilmaydi.</p></div>
+<label class="check"><input type="checkbox" checked>Sovg'a tayyor bo'lsa, Telegram'ga yozing</label>
+<div><p class="group-name" style="margin-bottom:10px">Nechta</p><div class="row"><div class="qty"><button aria-label="Kamaytirish" disabled>−</button><output>1</output><button aria-label="Ko‘paytirish">+</button></div><div class="qty"><button aria-label="Kamaytirish">−</button><output>3</output><button aria-label="Ko‘paytirish">+</button></div></div></div></div></div></div></section>
+
+<section class="section" id="buyurtma" style="padding-top:0"><div class="page"><div class="head"><h2 class="title">Savat va buyurtma</h2></div><div class="two"><div class="night-card"><h3 class="heading">Savat</h3><div class="cart-line"><img data-i="tulips"><div><b>Oq lolalar</b><span class="small muted">15 dona</span><br><span class="price">210 000 so'm</span></div><div class="qty"><button aria-label="Kamaytirish">−</button><output>1</output><button aria-label="Ko‘paytirish">+</button></div></div><div class="cart-line"><img data-i="lips"><div><b>Lab bo'yog'i</b><span class="small muted">Qizil</span><br><span class="price">190 000 so'm</span></div><div class="qty"><button aria-label="Kamaytirish">−</button><output>2</output><button aria-label="Ko‘paytirish">+</button></div></div><div class="total"><div><span class="small muted">3 ta mahsulot</span><div class="sum">400 000 so'm</div></div><button class="btn">Buyurtma berish</button></div></div>
+<div class="stack"><div class="row" id="st"></div><ol class="path"><li class="done"><b>Buyurtma qabul qilindi</b>Bugun, 14:20</li><li class="done"><b>Tasdiqlandi</b>Bugun, 14:35</li><li aria-current="step"><b>Tayyor, sizni kutyapti</b>Juma, 18:00 gacha olib keting</li><li><b>Olib ketildi</b></li></ol><div class="greeting" style="max-width:320px;rotate:-2deg">Tug'ilgan kuning muborak!</div></div></div></div></section>
+
+<section class="section" id="xabar" style="padding-top:0"><div class="page"><div class="head"><h2 class="title">Xabarlar va kutish</h2></div><div class="two"><div class="stack"><div class="toast">To'plam savatga tushdi</div><div class="note note-good"><b>Buyurtma qabul qilindi</b>Tasdiqlash uchun telefon qilamiz.</div><div class="note note-bad" role="alert"><b>Narxlar o'zgardi</b>Yangi summani tekshirib, tasdiqlang.</div><div class="note"><b>Botga ulaning</b>Sovg'a tayyor bo'lsa, Telegram'da xabar beramiz.</div>
+<div><h3 class="sub">Yuklanayotganda</h3><div class="row" style="flex-wrap:nowrap"><div class="wait wait-round" style="width:112px;flex:none"></div><div class="stack" style="flex:1;gap:12px"><div class="wait" style="height:20px;width:70%"></div><div class="wait" style="height:20px;width:45%"></div></div></div></div></div>
+<div class="stack"><div class="night-card empty"><h3 class="heading">Savat hozircha bo'sh</h3><p class="muted">Tayyor sovg'a tanlang yoki qutini o'zingiz to'ldiring.</p><button class="btn btn-small">Sovg'a tanlash</button></div><div class="dialog demo-dialog"><h3 class="heading" style="margin-bottom:12px">Buyurtmani bekor qilasizmi?</h3><p class="muted" style="margin-bottom:24px">Bekor qilingan buyurtmani qaytarib bo'lmaydi.</p><div class="row"><button class="btn btn-small btn-line">Qoldirish</button><button class="btn btn-small btn-danger">Bekor qilish</button></div></div></div></div></div></section>
+
+<section class="section" id="admin" data-surface="paper"><div class="page"><div class="head"><h2 class="title">Admin panel</h2><p class="lead">O'sha tugma va maydonlar, faqat yorug' fonda. Manzara va oylar bu yerda ishlatilmaydi.</p></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Buyurtmalar jadvali"><table class="table"><thead><tr><th>Raqam</th><th>Mijoz</th><th>Olib ketish</th><th>Holati</th><th class="num">Summa</th><th></th></tr></thead><tbody><tr><td>1042</td><td>Dilnoza</td><td>8-yanvar, 18:00</td><td><span class="status status-new">Yangi</span></td><td class="num">655 000 so'm</td><td class="num"><button class="btn btn-small">Tasdiqlash</button></td></tr><tr><td>1041</td><td>Jasur</td><td>8-yanvar, 15:00</td><td><span class="status status-confirmed">Tasdiqlandi</span></td><td class="num">320 000 so'm</td><td class="num"><button class="btn btn-small btn-line">Tayyor bo'ldi</button></td></tr><tr><td>1040</td><td>Malika</td><td>7-yanvar, 12:00</td><td><span class="status status-ready">Tayyor</span></td><td class="num">480 000 so'm</td><td class="num"><button class="btn btn-small btn-line">Olib ketildi</button></td></tr></tbody></table></div>
+<div class="two" style="margin-top:40px"><div class="stack"><div class="field"><label for="a1">Mahsulot nomi</label><input class="input" id="a1" value="Oq lolalar"></div><div class="field"><label for="a2">Narxi, so'm</label><input class="input" id="a2" value="0" aria-invalid="true" aria-describedby="ea"><p class="error" id="ea">Narx 0 dan katta bo'lishi kerak.</p></div></div><div class="stack"><label class="check"><input type="checkbox" checked>Saytda ko'rinsin</label><div class="row"><button class="btn">Saqlash</button><button class="btn btn-danger">O'chirish</button></div></div></div></div></section>
+
+<section class="section" id="surat"><div class="page"><div class="head"><h2 class="title">Belgi va suratlar</h2></div>
+<div class="row" style="gap:48px;margin-bottom:64px"><div class="mark" aria-hidden="true"><span>P</span></div><div class="stack" style="flex:1 1 320px"><p class="hero-title" style="font-size:clamp(44px,7vw,96px)">PADARKA UZ</p><p class="muted" style="max-width:56ch">Vaqtincha belgi: oy va harf. Telegram bot surati va brauzer yorlig'i uchun yetadi. O'z logotipingiz bo'lsa, shu joyga qo'yiladi.</p></div></div>
+<div class="shots"><div class="shot"><div><img data-i="citrus"></div><b class="yes">To'g'ri</b>To'g'ridan olingan, foni yo'q, butun mahsulot kadrda</div><div class="shot"><div><img data-i="mixed"></div><b class="yes">To'g'ri</b>Yorug'lik chapdan va tepadan, chetida ozgina joy bor</div><div class="shot"><div style="background:#fff"><img data-i="citrus" style="rotate:24deg"></div><b class="no">Noto'g'ri</b>Qiyshiq turibdi, oq foni qolgan</div><div class="shot"><div><img data-i="mixed" style="height:520px"></div><b class="no">Noto'g'ri</b>Juda yaqin, chetlari kesilgan</div></div></div></section>
+
+<section class="section" id="soz" data-surface="blush"><div class="page"><div class="head"><h2 class="title">Qanday gapiramiz</h2><p class="lead">Do'kondagi odobli sotuvchidek: "siz" deb, qisqa va aniq.</p></div><div class="words"><b class="yes">Shunday yozamiz</b><b class="no">Shunday yozmaymiz</b><p>Savatga solish</p><p>Davom etish</p><p>Raqam to'liq emas. Masalan: 90 123 45 67</p><p>Xato! Noto'g'ri format</p><p>Bu narxda hozircha yo'q. Eng arzoni 350 000 so'm.</p><p>Hech narsa topilmadi</p><p>350 000 so'm</p><p>350000 UZS, 350 ming</p></div></div></section>
+
+<script data-rasmlar></script><script>
+const $=id=>document.getElementById(id);
+$('orbs').innerHTML=[['night','Tun','asosiy fon'],['plum','Olxo\'ri','maydon va qatorlar'],['berry','Rezavor','tanlangan qator'],['mauve','Shom','osmonning quyi qismi'],['powder','Atlas pushti','asosiy tugma'],['rose','Gul','urg\'u va havola'],['blush','Ochiq atlas','tushuntiruvchi bo\'lim'],['milk','Sut','matn'],['card','Kartochka','tabriknoma'],['wine','Vino','chegirma, tabrik matni']].map(([k,n,d])=>`<div class="orb"><i style="background:var(--${k})"></i><b>${n}</b><span class="hex">${getComputedStyle(document.documentElement).getPropertyValue('--'+k)}</span><p class="small muted">${d}</p></div>`).join('');
+$('bars').innerHTML=[4,8,12,16,24,32,48,72].map(n=>`<div><i style="width:${n}px"></i><span class="hex">${n}</span></div>`).join('');
+$('states').innerHTML=['','Oddiy','Ustida','Klaviatura','Band','Yopiq'].map(t=>`<span class="small">${t}</span>`).join('')+[['Asosiy','','Buyurtma berish'],['Chiziqli','btn-line','Savatga'],['Sokin','btn-quiet','Tayyor sovg\'alar'],['Xavfli','btn-danger','Bekor qilish']].map(([n,c,t])=>`<b style="font-weight:500">${n}</b>`+[['',''],['is-hover',''],['is-focus',''],['','aria-busy="true"'],['','disabled']].map(([s,a])=>`<span><button class="btn ${c} ${s}" ${a}>${t}</button></span>`).join('')).join('');
+$('st').innerHTML=[['new','Yangi'],['confirmed','Tasdiqlandi'],['ready','Tayyor'],['picked_up','Olib ketildi'],['cancelled','Bekor qilindi']].map(([k,n])=>`<span class="status status-${k}">${n}</span>`).join('');
+$('again').onclick=()=>{const i=$('it');i.style.animation='none';i.offsetWidth;i.style.animation=''};
+document.querySelectorAll('[data-i]').forEach(e=>{e.src=DATA[e.dataset.i];e.alt=''});
+const w=document.createTreeWalker(document.body,4);while(w.nextNode()){const n=w.currentNode;if(!/SCRIPT|STYLE/.test(n.parentNode.nodeName))n.data=n.data.replace(/([oOgG])'/g,'$1\u2018').replace(/'/g,'\u2019').replace(/"([^"]+)"/g,'\u201c$1\u201d').replace(/(\d) (?=\d{3}\b)/g,'$1\u00a0').replace(/(\d) so/g,'$1\u00a0so')}
+</script></body></html>

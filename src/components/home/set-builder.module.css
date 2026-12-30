@@ -1,0 +1,340 @@
+.section {
+  position: relative;
+  padding: 90px 0 110px;
+  overflow: hidden;
+}
+.section > :global(.page) {
+  position: relative;
+}
+.backdrop {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: auto;
+  min-width: 100%;
+  max-width: none;
+  height: 100%;
+  transform: translateX(-46%);
+  object-fit: cover;
+  mask-image: linear-gradient(transparent, #000 34%, #000 86%, transparent);
+}
+.lead {
+  margin-top: 14px;
+}
+.nothing {
+  margin-top: var(--space-7);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 500px;
+  gap: 50px;
+  align-items: end;
+  margin-top: 10px;
+}
+.waiting {
+  height: 610px;
+  border-radius: var(--round-panel);
+}
+
+/* The box. Sizes are in cqw, so the drawing scales as one picture. */
+.stage {
+  container-type: inline-size;
+  justify-self: center;
+  width: min(640px, 100%);
+}
+.scene {
+  position: relative;
+  height: 121cqw;
+}
+.scene:focus {
+  outline: none;
+}
+.shadow {
+  position: absolute;
+  right: 4%;
+  bottom: 1cqw;
+  left: 4%;
+  height: 9cqw;
+  background: radial-gradient(closest-side, #3a1626b0, transparent);
+}
+.box {
+  position: absolute;
+  z-index: 3;
+  bottom: -4cqw;
+  left: 0;
+  width: 100cqw;
+  height: auto;
+  pointer-events: none;
+}
+.item {
+  position: absolute;
+  transform: translateX(-50%);
+  transition: left var(--move);
+}
+.item:disabled {
+  cursor: default;
+}
+.item img {
+  width: 100%;
+  height: auto;
+  animation: drop var(--drop);
+}
+.tall {
+  z-index: 1;
+  bottom: 41cqw;
+  width: 61cqw;
+}
+.small {
+  z-index: 2;
+  bottom: 50cqw;
+  width: 37cqw;
+}
+.item span {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  padding: 9px 16px;
+  border-radius: var(--round-pill);
+  background: var(--bg);
+  font-size: var(--size-small);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+.item:not(:disabled):is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+.boxEmpty {
+  position: absolute;
+  bottom: 80cqw;
+  left: 50%;
+  width: max-content;
+  padding: 13px 24px;
+  border-radius: var(--round-pill);
+  background: var(--bg);
+  font-weight: 500;
+  transform: translateX(-50%);
+}
+.boxEmpty::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 8px);
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  border: solid;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.card {
+  position: absolute;
+  z-index: 4;
+  right: 1cqw;
+  bottom: 2cqw;
+  display: grid;
+  place-items: center;
+  width: 40cqw;
+  min-height: 25cqw;
+  padding: 3cqw;
+  background: var(--card);
+  color: var(--wine);
+  font: 400 max(14px, 4.6cqw) / 1.1 var(--font-hand);
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 10px 20px #1d182655;
+  pointer-events: none;
+  transform: rotate(6deg);
+  animation: drop 0.5s;
+}
+@keyframes drop {
+  from {
+    transform: translateY(-34cqw) rotate(-9deg);
+    opacity: 0;
+  }
+}
+
+/* The panel */
+.tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs button:focus-visible {
+  outline-offset: -3px;
+}
+.tabs button[aria-selected="true"]:focus-visible {
+  outline-color: var(--on-action);
+  outline-offset: -5px;
+}
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: 6px 10px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.hint a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.list {
+  height: 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--round-card);
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.list ul {
+  display: grid;
+  gap: var(--space-2);
+}
+.row {
+  position: relative;
+  height: auto;
+  min-height: 114px;
+}
+.row > div {
+  padding-block: var(--space-2);
+}
+.row img {
+  align-self: end;
+}
+.row i {
+  display: block;
+  min-width: 92px;
+  text-align: center;
+}
+.row button {
+  border-radius: var(--round-pill);
+}
+/* The button covers the whole row; the select lies above it. */
+.row button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.row select {
+  position: relative;
+  z-index: 1;
+  display: block;
+  max-width: 100%;
+  min-height: var(--tap);
+  margin-block: -8px;
+  padding: 0 20px 0 0;
+  border: 0;
+  border-radius: var(--space-2);
+  appearance: none;
+  field-sizing: content;
+  color: var(--accent);
+  font-size: 16px;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) no-repeat right 7px top 52% / 6px 6px,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) no-repeat right 1px top 52% / 6px 6px;
+  cursor: pointer;
+}
+.row select:focus-visible {
+  outline-offset: -4px;
+}
+.row option {
+  background: var(--surface);
+  color: var(--text);
+}
+.isIn {
+  background: var(--selected);
+}
+.isIn:not(:hover) i {
+  background: var(--action);
+  color: var(--on-action);
+}
+.greeting {
+  padding: 4px;
+}
+.greeting textarea {
+  height: 120px;
+  resize: none;
+}
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px var(--space-3);
+  margin-top: var(--space-3);
+  padding: 14px 8px 2px;
+  border-top: 1px solid var(--line);
+}
+.total :global(.btn) {
+  white-space: nowrap;
+}
+.boxLine {
+  width: 100%;
+  min-height: 1.55em;
+}
+
+@media (max-width: 1180px) and (min-width: 760.02px) {
+  .columns {
+    grid-template-columns: 1fr 420px;
+    gap: var(--space-5);
+  }
+  .total :global(.btn) {
+    padding-inline: 20px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .section {
+    padding: 56px 0 70px;
+  }
+  .backdrop {
+    height: 760px;
+  }
+  .lead {
+    font-size: 17px;
+  }
+  .columns {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    margin-top: 0;
+  }
+  .stage {
+    width: 84%;
+  }
+  .boxEmpty {
+    font-size: 16px;
+  }
+  /* The panel covers the lower part of the box: both fit on one screen. */
+  .panel {
+    position: relative;
+    z-index: 5;
+    margin: -104px -8px 0;
+  }
+  .card {
+    bottom: 33cqw;
+  }
+  .hint {
+    min-height: 52px;
+    font-size: 15px;
+  }
+  .list {
+    height: 286px;
+  }
+  .row {
+    min-height: 90px;
+  }
+  .row i {
+    min-width: 0;
+  }
+  .total :global(.sum) {
+    font-size: min(27px, 6.4vw);
+  }
+  .total :global(.btn) {
+    padding-inline: 16px;
+    font-size: 16px;
+  }
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="oy" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#fff6ee"/><stop offset=".55" stop-color="#f3cdc2"/><stop offset="1" stop-color="#b9808b"/></radialGradient>
+    <linearGradient id="lenta" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8788a"/><stop offset="1" stop-color="#a8324c"/></linearGradient>
+    <clipPath id="shar"><circle cx="32" cy="39.5" r="22.5"/></clipPath>
+  </defs>
+  <circle cx="32" cy="39.5" r="22.5" fill="url(#oy)"/>
+  <g clip-path="url(#shar)">
+    <g fill="#c98f94" opacity=".38"><circle cx="19" cy="33" r="3.8"/><circle cx="45.5" cy="30.5" r="2.6"/><circle cx="21" cy="54" r="2.8"/><circle cx="46" cy="54.5" r="3.4"/></g>
+    <path d="M8 40.500Q32 51 56 40.500v6.400Q32 57.400 8 46.900z" fill="url(#lenta)"/>
+    <path d="M28.800 15q-2.600 24 0 48h6.400q2.600-24 0-48z" fill="url(#lenta)"/>
+  </g>
+  <g fill="url(#lenta)">
+    <path d="M32 17.500C27 5.500 13.500 1.500 11 8.500 8.700 15.500 21 21.500 32 17.500z"/><path d="M32 17.500C37 5.500 50.500 1.500 53 8.500 55.300 15.500 43 21.500 32 17.500z"/>
+  </g>
+  <path d="M28.500 16C24.500 9.800 16 7.200 14.700 10.600 13.700 14 21 17.400 28.500 16zM35.500 16C39.500 9.800 48 7.200 49.300 10.600 50.300 14 43 17.400 35.500 16z" fill="#6d1a33" opacity=".6"/>
+  <rect x="28.300" y="13.300" width="7.400" height="7.800" rx="2.800" fill="#f0909e"/>
+</svg>

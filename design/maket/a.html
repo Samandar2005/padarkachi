@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A: Sovg'a ochilmoqda</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Onest:wght@400;500;600&family=Marck+Script&display=block"><link rel="stylesheet" href="base.css">
+<style>
+.hero{position:relative;height:1070px;background:linear-gradient(transparent 72%,#141112),radial-gradient(820px 720px at 74% 56%,#7a2238 0,#3a1620 48%,transparent 100%)}
+.hero h1{position:absolute;left:50%;transform:translateX(-50%);width:min(1312px,100% - 40px);top:104px;font-size:clamp(200px,20.8vw,302px);line-height:.82;letter-spacing:-.01em;text-transform:uppercase}
+.burst{position:absolute;width:760px;left:calc(50% + 28px);top:184px;z-index:4}
+.lead{position:absolute;top:640px;left:0;width:400px;font-size:20px;line-height:1.5;z-index:5}.lead .btn{margin-top:26px}
+.hero .w{height:100%}
+.pt{position:absolute;pointer-events:none}
+.rib{position:absolute;pointer-events:none;width:1900px;left:50%;z-index:3}
+.bands{position:relative;padding-top:130px}
+.band{position:relative;height:270px}
+.band .w{height:100%;display:flex;align-items:center;justify-content:space-between}
+.band .d{font-size:clamp(90px,15vw,216px);letter-spacing:-.01em}
+.band img{position:absolute;z-index:2}
+.band span{font-size:18px;max-width:210px}
+.band:nth-of-type(2n) .w{flex-direction:row-reverse}
+.b1{background:#b9c0a9;color:var(--ink)}.b2{background:#e8c3bc;color:var(--ink)}.b3{background:#7d1f38}
+.new{padding:190px 0 200px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:130px}
+.card{border-radius:26px;padding:0 22px 22px}
+.card:nth-child(2n){transform:translateY(90px)}
+.pic{height:320px;position:relative}.pic img{position:absolute;width:380px;left:50%;bottom:-14px;transform:translateX(-50%)}
+.card p{opacity:.75;font-size:15px;margin-top:3px}
+.buy{gap:8px;display:flex;justify-content:space-between;align-items:center;margin-top:20px}
+.plus{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:400 28px/1 Onest;background:var(--ink);color:var(--milk)}
+.k1{background:#e9b9b4;color:var(--ink)}.k2{background:#c98a4b;color:var(--ink)}.k3{background:#8f1d33}.k3 .plus,.k3x{background:var(--milk);color:var(--ink)}.k4{background:#ece2d6;color:var(--ink)}
+.bud{background:var(--powder);color:var(--ink);padding:110px 0 100px;position:relative}
+.sum{font-size:clamp(66px,12.4vw,178px);letter-spacing:-.02em;margin-top:26px;white-space:nowrap}
+.sum small{font-size:.34em;letter-spacing:0}
+.track{position:relative;height:30px;margin:62px 0 14px;border-radius:3px;background:linear-gradient(#d99c98,#f1c3bd 30%,#c98883 62%,#b06d6b)}
+.track i{position:absolute;left:0;top:0;bottom:0;width:36%;border-radius:3px;background:linear-gradient(#7a2238,#a43a53 30%,#6c1b2f 62%,#4a1220)}
+.track img{position:absolute;width:190px;left:36%;top:50%;transform:translate(-50%,-47%)}
+.ends{display:flex;justify-content:space-between}
+.res{display:grid;grid-template-columns:repeat(3,1fr);margin-top:36px;text-align:center}
+.res img{width:min(380px,100%);margin:auto;margin-bottom:-6px}
+.note{padding:130px 0 120px}
+.note .w{display:grid;grid-template-columns:7fr 5fr;gap:50px;align-items:center}
+.giftb{position:relative;width:100%;aspect-ratio:1}.giftb img{width:112%;margin-left:-10%}
+.hand{position:absolute;font:400 38px/1.12 "Marck Script",cursive;color:#5a1c2b;left:55.5%;top:59.5%;width:33%;height:24%;display:grid;place-items:center;text-align:center;transform:rotate(-9deg)}
+.field{margin-top:30px;border:1.5px solid var(--powder);border-radius:22px;padding:20px 24px;font-size:19px;min-height:104px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 34px}.chips a{border-radius:99px;background:#2c2526;padding:12px 20px;font-size:16px}
+.note p{color:var(--mute);margin-top:18px}
+.tg{background:var(--wine);padding:110px 0;position:relative;overflow:hidden}
+.tg .w{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;z-index:2}
+.tg p{margin:18px 0 28px;font-size:18px;max-width:430px;color:#efd9d6}
+.m{background:var(--milk);color:var(--ink);border-radius:24px 24px 24px 6px;padding:22px 26px;width:min(430px,92%)}
+.m+.m{margin:14px 0 0 auto;transform:rotate(3deg)}.m:first-child{transform:rotate(-3deg)}
+.m strong{display:block;font-weight:600;font-size:19px}
+@media(max-width:760px){
+ .hero{height:930px;background:linear-gradient(transparent 78%,#141112),radial-gradient(430px 420px at 55% 66%,#7a2238 0,#3a1620 52%,transparent 100%)}
+ .hero h1{font-size:20.6vw;top:96px;line-height:.86}.burst{width:460px;left:-36px;top:290px}.pt{width:380px!important;bottom:-90px!important}
+ .lead{top:246px;width:100%;font-size:17px;padding-right:20px}.lead .btn{position:absolute;top:600px;left:0;right:0;margin:0}
+ .rib{width:1000px}.bands .rib{top:-330px!important}
+ .bands{padding-top:60px}.band{height:150px}.band .d{font-size:60px}.b3 .d{font-size:54px}.band span{display:none}.b1 img{width:180px!important;left:51%!important;top:-52px!important}.b2 img{width:165px!important;left:5%!important;top:-34px!important}.b3 img{width:165px!important;left:60%!important;top:-34px!important}
+ .new{padding:110px 0 120px}.cards{grid-template-columns:1fr 1fr;gap:70px 12px;margin-top:86px}.card{border-radius:20px;padding:0 14px 14px}.card:nth-child(2n){transform:translateY(46px)}
+ .pic{height:180px}.pic img{width:225px}.card h3{font-size:16px}.plus{width:44px;height:44px;flex:none}.price{font-size:15px;white-space:normal;line-height:1.2}
+ .bud{padding:70px 0}.track{height:22px;margin-top:44px}.track img{width:120px}.res{margin-top:24px}.res h3,.res .price{font-size:15px}
+ .note{padding:70px 0}.note .w,.tg .w{grid-template-columns:1fr;gap:34px}.hand{font-size:18px}.tg{padding:74px 0}
+}
+</style></head><body>
+<header></header>
+<section class="hero"><h1>Sovg'alar<br>olami</h1>
+<div class="w"><img class="burst" data-i="burst"><div class="lead">Qutini oching: ichida gullar, atirlar va kosmetika. Saytda tanlaysiz, do'kondan olib ketasiz.<br><a class="btn">Sovg'a tanlash</a></div></div>
+<img class="pt" data-i="petals" style="width:620px;left:-190px;bottom:-130px;filter:blur(5px);opacity:.8;transform:rotate(20deg)"></section>
+
+<section class="bands"><img class="rib" data-i="ribbon" style="top:-500px;transform:translateX(-50%) rotate(-5deg)">
+<div class="band b1"><img data-i="tulips" style="width:390px;left:40%;top:-90px"><div class="w"><div class="d">Gullar</div><span>Guldastalar va qutidagi gullar</span></div></div>
+<div class="band b2"><img data-i="perfume" style="width:420px;left:19%;top:-104px;transform:rotate(-11deg)"><div class="w" style="flex-direction:row-reverse"><div class="d">Atirlar</div><span>30, 50 va 100 ml</span></div></div>
+<div class="band b3"><img data-i="lips" style="width:430px;left:65%;top:-128px;transform:rotate(10deg)"><div class="w"><div class="d">Kosmetika</div></div></div></section>
+
+<section class="new"><div class="w"><h2>Yangi kelganlar</h2><div class="cards">
+<a class="card k1"><div class="pic"><img data-i="hatbox"></div><h3>Qutidagi gullar</h3><p>Standart</p><div class="buy"><span class="price">320 000 so'm</span><i class="plus" style="font-style:normal">+</i></div></a>
+<a class="card k2"><div class="pic"><img data-i="wood"></div><h3>Yog'ochli atir</h3><p>50 yoki 100 ml</p><div class="buy"><span class="price">560 000 so'mdan</span><i class="plus" style="font-style:normal">+</i></div></a>
+<a class="card k3"><div class="pic"><img data-i="roses"></div><h3>Qizil atirgullar</h3><p>11, 25 yoki 51 dona</p><div class="buy"><span class="price">180 000 so'mdan</span><i class="plus" style="font-style:normal">+</i></div></a>
+<a class="card k4"><div class="pic"><img data-i="care"></div><h3>Parvarish to'plami</h3><p>Standart</p><div class="buy"><span class="price">275 000 so'm</span><i class="plus" style="font-style:normal">+</i></div></a>
+</div></div></section>
+
+<section class="bud"><div class="w"><h2>Bantni suring, narxni belgilang</h2><div class="d sum">350 000 <small>so'mgacha</small></div>
+<div class="track"><i></i><img data-i="bow"></div><div class="ends"><span>50 000</span><span>1 000 000</span></div>
+<div class="res"><div><img data-i="tulips"><h3>Oq lolalar</h3><span class="price">210 000 so'm</span></div><div><img data-i="perfume"><h3>Gulli atir, 30 ml</h3><span class="price">350 000 so'm</span></div><div><img data-i="care"><h3>Parvarish to'plami</h3><span class="price">275 000 so'm</span></div></div></div></section>
+
+<section class="note"><div class="w"><div class="giftb"><img data-i="gift"><div class="hand">Tug'ilgan kuning muborak, opajon!</div></div>
+<div><h2>Ichiga nima deb yozamiz?</h2><div class="field">Tug'ilgan kuning muborak, opajon!</div><div class="chips"><a>Yaxshi ko'raman</a><a>Rahmat sizga</a><a>Tabriklayman!</a></div><a class="btn">Tabriknoma qo'shish</a><p>Sovg'ani o'zingiz tanlagan kun va soatda do'kondan olasiz, to'lov ham o'sha yerda.</p></div></div></section>
+
+<section class="tg"><img class="rib" data-i="ribbon" style="top:-330px;opacity:.9;transform:translateX(-50%) rotate(4deg);z-index:0;filter:brightness(.55)"><div class="w"><div><h2>Telegram'da ham shu do'kon</h2><p>Botda ham buyurtma berasiz. Sovg'angiz tayyor bo'lsa, xabar o'sha yerga keladi.</p><a class="btn">Botni ochish</a></div>
+<div><div class="m"><strong>Buyurtmangiz tasdiqlandi</strong>Qizil atirgullar, 25 dona</div><div class="m"><strong>Buyurtmangiz tayyor</strong>Bugun soat 18:00 da kutamiz</div></div></div></section>
+<footer></footer><script src="base.js"></script></body></html>
