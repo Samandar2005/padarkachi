@@ -171,6 +171,10 @@ describe("the answer of the API", () => {
       .map(([code]) => code);
     expect(codes).toEqual(["internal_error", "no_answer"]);
     expect(NEXT_STEP.rate_limited.ordered).toBe("as_before");
+    expect(NEXT_STEP.telegram_login_failed).toEqual({
+      focus: "notice",
+      ordered: "as_before",
+    });
   });
 
   it("finds the form fields that the answer names", () => {

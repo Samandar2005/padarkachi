@@ -11,6 +11,7 @@ import builderStyles from "@/components/home/set-builder.module.css";
 import { COSMETICS, FLOWERS, PERFUMES } from "@/components/home/set-logic";
 import { Spot } from "@/components/home/spot";
 import { Steps } from "@/components/home/steps";
+import { TelegramSection } from "@/components/home/telegram-section";
 import { getDb } from "@/db/client";
 import { formatPriceFrom } from "@/lib/format";
 import { typo } from "@/lib/text";
@@ -62,6 +63,10 @@ export default function HomePage() {
       </section>
 
       <Steps />
+
+      <Suspense>
+        <TelegramSection />
+      </Suspense>
     </BuilderTabProvider>
   );
 }

@@ -9,16 +9,18 @@ import type { OrderStatus } from "@/server/orders";
 const EVERY = 30_000;
 
 /**
- * Follows the status while the tab is visible. The API is asked first and the
+ * Follows the status and the connection to Telegram while the tab is visible. The API is asked first and the
  * page refreshed only after a change: a refresh that fails, for example without
  * a network, would replace the page with the browser's own error page.
  */
 export function FollowStatus({
   token,
   status,
+  telegram,
 }: {
   token: string;
   status: OrderStatus;
+  telegram: boolean;
 }) {
   const router = useRouter();
 
@@ -33,8 +35,14 @@ export function FollowStatus({
       try {
         const response = await fetch(`/api/orders/${token}`);
         if (!response.ok) return;
-        const order = (await response.json()) as { status: OrderStatus };
-        if (!stopped && order.status !== status) router.refresh();
+        const order = (await response.json()) as {
+          status: OrderStatus;
+          telegram: boolean;
+        };
+        if (stopped) return;
+        if (order.status !== status || order.telegram !== telegram) {
+          router.refresh();
+        }
       } catch {
         // The next round asks again.
       }
@@ -47,7 +55,7 @@ export function FollowStatus({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", ask);
     };
-  }, [router, status, token]);
+  }, [router, status, telegram, token]);
 
   return null;
 }

@@ -141,6 +141,8 @@ export function parseDraft(json: string | null): Draft {
 export type OrderProblem =
   | CreateOrderError
   | { code: "rate_limited"; retryAfterSeconds?: number }
+  /** The Mini App has been open for too long, or is not Telegram at all. */
+  | { code: "telegram_login_failed" }
   | { code: "internal_error" }
   /** No network, a timeout, or something that is not our API. */
   | { code: "no_answer" };
@@ -170,6 +172,8 @@ export const NEXT_STEP: Record<OrderProblem["code"], NextStep> = {
     action: "new_key",
   },
   rate_limited: { focus: "notice", ordered: "as_before" },
+  // An order sent earlier stays unresolved: its key must survive the reopening.
+  telegram_login_failed: { focus: "notice", ordered: "as_before" },
   internal_error: { focus: "notice", ordered: "maybe" },
   no_answer: { focus: "notice", ordered: "maybe" },
 };

@@ -410,6 +410,7 @@ describe("getPublicOrder", () => {
           },
         ],
         shop: { phone: "+998710000000" },
+        telegram: false,
       });
     }));
 

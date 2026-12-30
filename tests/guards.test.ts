@@ -25,6 +25,63 @@ describe("parseEnv", () => {
     expect(parse).toThrow("DATABASE_URL");
     expect(parse).not.toThrow("secret");
   });
+
+  const DATABASE_URL = "postgresql://u:p@127.0.0.1:5433/padarka_dev";
+  const TOKEN = `123456789:${"Aa0_-".repeat(7)}`;
+
+  it("needs nothing about Telegram, and takes blank for missing", () => {
+    for (const value of [undefined, "", "  "]) {
+      expect(
+        parseEnv({
+          DATABASE_URL,
+          TELEGRAM_BOT_TOKEN: value,
+          TELEGRAM_ADMIN_CHAT_ID: value,
+          APP_URL: value,
+          TELEGRAM_API_ROOT: value,
+        }).TELEGRAM_BOT_TOKEN,
+      ).toBeUndefined();
+    }
+  });
+
+  it("reads the Telegram settings", () => {
+    expect(
+      parseEnv({
+        DATABASE_URL,
+        TELEGRAM_BOT_TOKEN: ` ${TOKEN} `,
+        TELEGRAM_ADMIN_CHAT_ID: "-1001234567890",
+        APP_URL: "https://shop.test/",
+      }),
+    ).toMatchObject({
+      TELEGRAM_BOT_TOKEN: TOKEN,
+      TELEGRAM_ADMIN_CHAT_ID: -1001234567890,
+      APP_URL: "https://shop.test",
+    });
+  });
+
+  it.each([
+    ["TELEGRAM_BOT_TOKEN", "123456789:short"],
+    ["TELEGRAM_BOT_TOKEN", `bot${TOKEN}`],
+    ["TELEGRAM_ADMIN_CHAT_ID", "@guruh_nomi"],
+    ["TELEGRAM_ADMIN_CHAT_ID", "007"],
+    ["APP_URL", "shop.example"],
+    ["APP_URL", "http://shop.example"],
+    ["APP_URL", "https://shop.example/katalog"],
+    ["APP_URL", "https://user:pass@shop.example"],
+    ["TELEGRAM_API_ROOT", "http://evil.example"],
+    ["TELEGRAM_API_ROOT", "https://localhost.evil.example"],
+  ])("refuses %s=%s without showing the value", (name, value) => {
+    const parse = () => parseEnv({ DATABASE_URL, [name]: value });
+    expect(parse).toThrow(name);
+    expect(parse).not.toThrow(value);
+  });
+
+  it("allows http only next to the local stand-in for Telegram", () => {
+    const local = { DATABASE_URL, APP_URL: "http://localhost:3100" };
+    expect(() => parseEnv(local)).toThrow("APP_URL");
+    expect(
+      parseEnv({ ...local, TELEGRAM_API_ROOT: "http://127.0.0.1:3190/" }),
+    ).toMatchObject({ TELEGRAM_API_ROOT: "http://127.0.0.1:3190" });
+  });
 });
 
 describe("formatPrice", () => {

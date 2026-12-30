@@ -8,6 +8,8 @@ import {
 } from "@/server/http";
 import { createOrder, type CreateOrderError } from "@/server/orders";
 import { WindowCounter } from "@/server/rate-limit";
+import { readTelegramUser, wakeSender } from "@/server/telegram";
+import { saveCustomer } from "@/server/telegram-customers";
 
 // Generous, because many mobile customers share one address.
 const WINDOW = 10 * 60 * 1000;
@@ -37,11 +39,20 @@ export const POST = route(async (request) => {
     });
   }
 
-  const result = await createOrder(getDb(), body, {
-    source: "web",
-    customerId: null,
-  });
+  const user = readTelegramUser(request);
+  if (!user.ok) return errorResponse(401, user.error);
+  const result = await createOrder(
+    getDb(),
+    body,
+    user.value
+      ? {
+          source: "mini_app",
+          customerId: await saveCustomer(getDb(), user.value),
+        }
+      : { source: "web", customerId: null },
+  );
   if (!result.ok) return errorResponse(STATUS[result.error.code], result.error);
+  wakeSender();
   const { repeated, ...order } = result.value;
   return json(order, repeated ? 200 : 201);
 });

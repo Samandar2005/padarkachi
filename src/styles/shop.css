@@ -1,9 +1,24 @@
 /* The frame around every shop page. Layered, so page styles can override it. */
 @layer ui {
+  /* Inside Telegram its script sets how much the phone and the app cover. */
+  :root {
+    --safe-top: calc(
+      var(--tg-safe-area-inset-top, 0px) +
+        var(--tg-content-safe-area-inset-top, 0px)
+    );
+    --safe-bottom: calc(
+      var(--tg-safe-area-inset-bottom, 0px) +
+        var(--tg-content-safe-area-inset-bottom, 0px)
+    );
+    scroll-padding-top: var(--safe-top);
+  }
+  main {
+    padding-top: var(--safe-top);
+  }
   .site-header {
     position: absolute;
     z-index: 9;
-    inset: 0 0 auto;
+    inset: var(--safe-top) 0 auto;
   }
   .site-header > .page {
     display: flex;
@@ -57,7 +72,7 @@
     position: fixed;
     inset: 0 0 auto;
     width: 100%;
-    padding: 14px var(--gutter) var(--space-6);
+    padding: calc(14px + var(--safe-top)) var(--gutter) var(--space-6);
     border: 0;
     border-radius: 0 0 var(--round-panel) var(--round-panel);
     background: var(--surface);
@@ -99,7 +114,7 @@
 
   .site-footer {
     overflow: hidden;
-    padding: 70px 0 30px;
+    padding: 70px 0 calc(30px + var(--safe-bottom));
   }
   .site-footer-info {
     display: grid;
@@ -124,7 +139,7 @@
   .toaster {
     position: fixed;
     z-index: 20;
-    bottom: 24px;
+    bottom: calc(24px + var(--safe-bottom));
     left: 50%;
     translate: -50% 0;
     pointer-events: none;

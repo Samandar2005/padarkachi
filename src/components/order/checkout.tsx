@@ -18,8 +18,11 @@ import {
   useCart,
   useCartReady,
 } from "@/components/shop/cart-store";
+import { telegramLaunch, type Launch } from "@/components/telegram/launch";
+import { askToWrite, withWebApp } from "@/components/telegram/web-app";
 import { MAX_CARD_TEXT } from "@/lib/cart-limits";
 import { formatPrice } from "@/lib/format";
+import { INIT_DATA_HEADER } from "@/lib/telegram";
 import { messages } from "@/messages";
 import type { PickupDay } from "@/server/pickup";
 import { CartLines } from "./cart-lines";
@@ -52,20 +55,31 @@ const ATTEMPT = "padarka.order.attempt.v1";
 /** After this long the offered times are asked for again. */
 const TIMES_LAST = 5 * 60 * 1000;
 
-function load(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function save(key: string, value: unknown) {
-  try {
-    sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage can be blocked; everything still works until a reload.
-  }
+/**
+ * Closing the Mini App empties the session storage, and an expired login can
+ * only be renewed by closing it. An order without an answer must outlive that,
+ * or it would be made twice. It is kept per account: under another one, or as
+ * a guest, the same key would not find the order.
+ */
+function storageFor(account: Launch | null) {
+  const place = () => (account ? localStorage : sessionStorage);
+  const name = (key: string) => (account ? `${key}.${account.userId}` : key);
+  return {
+    load(key: string): string | null {
+      try {
+        return place().getItem(name(key));
+      } catch {
+        return null;
+      }
+    },
+    save(key: string, value: unknown) {
+      try {
+        place().setItem(name(key), JSON.stringify(value));
+      } catch {
+        // Storage can be blocked; everything still works until a reload.
+      }
+    },
+  };
 }
 
 type Notice = OrderProblem | { code: "unresolved" };
@@ -75,6 +89,8 @@ type Props = {
   /** The shop's date. */
   today: string;
   shopPhone: string | null;
+  /** The bot is on, so orders from Telegram belong to an account. */
+  telegram: boolean;
 };
 
 export function Checkout(props: Props) {
@@ -82,13 +98,18 @@ export function Checkout(props: Props) {
   return useCartReady() ? <CheckoutForm {...props} /> : <CheckoutWait />;
 }
 
-function CheckoutForm({ days, today, shopPhone }: Props) {
+function CheckoutForm({ days, today, shopPhone, telegram }: Props) {
   const router = useRouter();
   const cart = useCart();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
 
+  // Both stay the same for as long as the page is open.
+  const [account] = useState(() => (telegram ? telegramLaunch : null));
+  const [{ load, save }] = useState(() => storageFor(account));
   const [draft, setDraft] = useState(() => parseDraft(load(DRAFT)));
+  /** Something was typed or chosen that has not been ordered yet. */
+  const [edited, setEdited] = useState(false);
   const [date, setDate] = useState("");
   const [attempt, setAttempt] = useState(() => parseAttempt(load(ATTEMPT)));
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -110,7 +131,27 @@ function CheckoutForm({ days, today, shopPhone }: Props) {
     },
   );
 
-  useEffect(() => save(DRAFT, draft), [draft]);
+  useEffect(() => save(DRAFT, draft), [draft, save]);
+
+  useEffect(() => {
+    if (!account) return;
+    const controller = new AbortController();
+    void loadDefaults(account, controller.signal).then((known) => {
+      if (!known) return;
+      setDraft((current) => ({
+        ...current,
+        name: current.name || known.name,
+        phone: current.phone || known.phone,
+      }));
+    });
+    return () => controller.abort();
+  }, [account]);
+
+  useEffect(() => {
+    if (!account || !edited) return;
+    withWebApp((app) => app.enableClosingConfirmation());
+    return () => withWebApp((app) => app.disableClosingConfirmation());
+  }, [account, edited]);
 
   useEffect(() => {
     timesFrom.current = Date.now();
@@ -175,6 +216,7 @@ function CheckoutForm({ days, today, shopPhone }: Props) {
         : null;
 
   function edit(field: Field, value: string) {
+    setEdited(true);
     if (field === "cardText") setCardText(value);
     else setDraft((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -234,6 +276,7 @@ function CheckoutForm({ days, today, shopPhone }: Props) {
         await postJson(
           "/api/orders",
           JSON.stringify({ idempotencyKey: current.key, ...current.content }),
+          { headers: identify(account) },
         ),
       );
       if (answer.ok || tries === 2) break;
@@ -255,7 +298,9 @@ function CheckoutForm({ days, today, shopPhone }: Props) {
     // Only what was ordered: another tab may have added something meanwhile.
     for (const { variantId } of content.items) setQuantity(variantId, 0);
     setCardText("");
+    setEdited(false);
     router.replace(`/buyurtma/${publicToken}`);
+    if (account) askToWrite();
   }
 
   function handle(sent: Attempt, problem: OrderProblem) {
@@ -295,7 +340,9 @@ function CheckoutForm({ days, today, shopPhone }: Props) {
           ? text.unresolvedChanged
           : notice?.code === "rate_limited"
             ? noticeText(notice)
-            : text.unresolvedText(formatPrice(unresolved.content.total))}
+            : notice?.code === "telegram_login_failed"
+              ? text.unresolvedTelegram
+              : text.unresolvedText(formatPrice(unresolved.content.total))}
       </p>
       <div className={styles.actions}>
         <button
@@ -558,6 +605,28 @@ function CheckoutForm({ days, today, shopPhone }: Props) {
       </div>
     </div>
   );
+}
+
+const identify = (account: Launch | null): HeadersInit =>
+  account ? { [INIT_DATA_HEADER]: account.initData } : {};
+
+/** What the shop knows about this Telegram customer; null when it cannot say. */
+async function loadDefaults(account: Launch, signal: AbortSignal) {
+  try {
+    const response = await fetch("/api/telegram/me", {
+      headers: identify(account),
+      signal,
+    });
+    if (!response.ok) return null;
+    const known = (await response.json()) as {
+      name: string;
+      phone: string | null;
+    };
+    return { name: known.name, phone: known.phone ?? "" };
+  } catch {
+    // Only a convenience: the fields simply stay empty.
+    return null;
+  }
 }
 
 function noticeText(notice: Notice): string {

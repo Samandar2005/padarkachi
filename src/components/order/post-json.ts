@@ -4,7 +4,7 @@ const TIMEOUT = 30_000;
 export async function postJson(
   url: string,
   body: string,
-  signal?: AbortSignal,
+  { signal, headers }: { signal?: AbortSignal; headers?: HeadersInit } = {},
 ): Promise<{ ok: boolean; body: unknown } | null> {
   const controller = new AbortController();
   const stop = () => controller.abort();
@@ -13,7 +13,7 @@ export async function postJson(
   try {
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headers },
       body,
       signal: controller.signal,
     });

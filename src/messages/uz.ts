@@ -2,6 +2,7 @@ import { admin } from "./uz/admin";
 import { cart } from "./uz/cart";
 import { catalog } from "./uz/catalog";
 import { home } from "./uz/home";
+import { telegram } from "./uz/telegram";
 
 /** All interface text, in Uzbek (Latin). A new language is a file of this shape. */
 export const uz = {
@@ -80,6 +81,7 @@ export const uz = {
   catalog,
   cart,
   admin,
+  telegram,
   /** Keyed by the error code that the API returns. */
   errors: {
     // Any request
@@ -99,6 +101,8 @@ export const uz = {
       "Bu buyurtma avval boshqa ma’lumot bilan yuborilgan. Sahifani yangilang.",
     too_many_new_orders:
       "Bu raqamda tasdiqlanmagan buyurtmalar ko‘p. Avval ular tasdiqlanishini kuting.",
+    telegram_login_failed:
+      "Telegram sizni tasdiqlamadi. Do‘konni yopib, botdan qayta oching: savatingiz joyida qoladi.",
     pickup_too_soon: "Olib ketish vaqti kamida 1 soatdan keyin bo‘lishi kerak.",
     pickup_too_late: "Olib ketish vaqti ko‘pi bilan 30 kun ichida bo‘lishi kerak.",
     shop_closed: "Tanlangan vaqtda do‘kon yopiq. Boshqa vaqtni tanlang.",

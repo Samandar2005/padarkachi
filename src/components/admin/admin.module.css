@@ -234,6 +234,17 @@
   border-top: 1px solid var(--line);
 }
 
+/* The read-only part of the settings */
+.telegram {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
 .category {
   display: grid;
   gap: var(--space-3);

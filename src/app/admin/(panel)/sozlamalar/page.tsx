@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import styles from "@/components/admin/admin.module.css";
 import { SettingsForm } from "@/components/admin/settings-form";
+import { TelegramStatusBlock } from "@/components/admin/telegram-status";
 import { Wait } from "@/components/admin/wait";
 import { getDb } from "@/db/client";
 import { messages } from "@/messages";
@@ -17,6 +18,10 @@ export default function SettingsPage() {
       <h1 className={`heading ${styles.title}`}>{messages.admin.settings}</h1>
       <Suspense fallback={<Wait />}>
         <Settings />
+      </Suspense>
+      {/* On its own: it waits for Telegram, the form does not. */}
+      <Suspense fallback={<Wait />}>
+        <TelegramStatusBlock />
       </Suspense>
     </>
   );

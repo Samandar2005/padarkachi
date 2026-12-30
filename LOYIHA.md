@@ -1,6 +1,6 @@
 # PADARKA UZ: butun loyiha bitta faylda
 
-Holat sanasi: 2026-12-30. **1–5-bosqichlar tayyor, navbatda 6-bosqich (bot va Mini App).**
+Holat sanasi: 2026-12-30. **1–6-bosqichlar tayyor. Navbatdagisi egasining tasdig'idan keyin.**
 
 Bu fayl yangi chat (yoki yangi dasturchi) ishni to'xtagan joydan davom ettirishi uchun yozilgan. Batafsil manbalar: reja [PLAN.md](PLAN.md), dizayn qoidalari [design/DIZAYN.md](design/DIZAYN.md), buyruqlar va API [README.md](README.md). Farq chiqsa, o'sha fayllar va kodning o'zi to'g'ri hisoblanadi.
 
@@ -50,14 +50,14 @@ Toshkentdagi PADARKA UZ sovg'alar do'koni ([Instagram](https://www.instagram.com
 | 3 | Dizayn tizimi | Egasi tasdiqlagan | Orchestrator, Sonnet medium | ✅ |
 | 4 | Sayt | Telefon va kompyuterda to'liq buyurtma beriladi | Sonnet, medium (amalda bosh sahifa va savatni Opus yozdi) | ✅ |
 | 5 | Admin panel | Mahsulot qo'shiladi, buyurtma holati o'zgaradi | Server qismi: Opus, high. Sahifalar: Sonnet, medium | ✅ |
-| **6** | **Bot va Mini App** | **Telegram ichida buyurtma beriladi, xabarlar keladi** | **Opus, high** | **Navbatda** |
+| 6 | Bot va Mini App | Telegram ichida buyurtma beriladi, xabarlar keladi | Opus, high | ✅ (haqiqiy Telegram'da hali sinalmagan) |
 | 7 | Tekshiruv: xavfsizlik, tezlik, xatolar | Jiddiy xato qolmagan | Xavfsizlik: Opus, high. Matn: Haiku, low | |
 | 8 | Ishga tushirish: server, domen, zaxira nusxa, haqiqiy mahsulotlar | Sayt va bot ochiq ishlaydi | Sonnet, high | |
 | 9 | Click/Payme, rus va boshqa tillar | Alohida reja | Keyin | |
 
 ## 5. Texnologiya va ishga tushirish
 
-Next.js 16.5 (App Router, `cacheComponents`, `partialPrefetching`), React 19, TypeScript, Drizzle ORM, PostgreSQL 16, Zod, Vitest. Bot uchun grammY rejalashtirilgan. Kompyuter: Windows, PowerShell 5.1, Docker ishlamaydi.
+Next.js 16.5 (App Router, `cacheComponents`, `partialPrefetching`), React 19, TypeScript, Drizzle ORM, PostgreSQL 16, Zod, Vitest. Bot: grammY. Kompyuter: Windows, PowerShell 5.1, Docker ishlamaydi.
 
 ```
 npm run db:start     # baza, 127.0.0.1:5433
@@ -69,7 +69,7 @@ Tekshiruv: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Bir
 
 - 3000-port band bo'lsa, oldingi chatdan qolgan dev server ishlab turgan bo'lishi mumkin.
 - Testlar `padarka_test` bazasini har safar noldan quradi, shuning uchun bir vaqtda bitta `npm test` ishlaydi.
-- Oxirgi natija: 323 ta testning hammasi o'tgan, typecheck, lint va build toza.
+- Oxirgi natija: 421 ta testning hammasi o'tgan, typecheck, lint va build toza.
 
 ## 6. Nima qurilgan
 
@@ -186,12 +186,18 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 - Foni bor oddiy surat nomi `-foto.webp` bilan tugaydi, sayt uni doira ichiga kesib qo'yadi. Fonsiz surat avvalgidek ko'rinadi.
 - Fayllar diskdan o'chirilmaydi, ishlatilmayotganlari yig'ilib boradi.
 
-## 10. Keyingi bosqichlar uchun eslatmalar
+### Telegram (6-bosqich, tayyor)
 
-**6-bosqich (bot va Mini App)**
-- Mini App shu saytning o'zi, `night` foni bilan. Mijoz Telegram `initData` orqali taniladi, imzosi serverda tekshiriladi. `customers.telegram_id` va buyurtma manbasi `mini_app` bazada tayyor.
-- Mijozga xabar: qabul qilindi, tasdiqlandi, tayyor, bekor qilindi. Adminlar guruhiga: yangi buyurtma.
-- Saytdan buyurtma bergan mijoz havola orqali botga ulanadi. Bosh sahifadagi Telegram bo'limi shu bosqichda qo'shiladi.
+- Bot (grammY) shu loyihaning ichida: `POST /api/telegram/webhook`. Alohida jarayon yo'q. Server ishga tushganda webhook, menyu tugmasi va buyruqlarni o'zi sozlaydi. Tokensiz hamma Telegram qismi o'chiq turadi va yashirinadi.
+- `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID`, `APP_URL`. Ishlab chiquvchi kompyuterida `APP_URL` yozilmaydi, aks holda webhook serverdan tortib olinadi.
+- Kod: `src/server/telegram*.ts`, `src/components/telegram`, matnlar `src/messages/uz/telegram.ts`.
+- Xabarlar navbati `telegram_messages` jadvalida: buyurtma yoki holat bilan **bitta tranzaksiyada** yoziladi, keyin fonda yuboriladi. Bitta buyurtma va turga bitta xabar. Telegram ishlamasa ham buyurtma to'xtamaydi.
+- Mini App shu saytning o'zi. Mijoz `X-Telegram-Init-Data` orqali taniladi, imzosi serverda tekshiriladi (24 soat). Yaroqsiz bo'lsa, rad etiladi va hech qachon mehmon buyurtmasiga aylantirilmaydi: aks holda bitta buyurtma ikkita bo'lib qoladi.
+- Saytdan berilgan buyurtma `t.me/<bot>?start=<token>` orqali ulanadi. Boshqaga ulangan buyurtma qayta ulanmaydi.
+- Bekor qilish sababi mijozga yuborilmaydi. Buyurtma ma'lumoti faqat o'z mijoziga va adminlar guruhiga boradi.
+- Sinov: `npx tsx scripts/fake-telegram.ts` soxta Telegram ochadi, tartibi fayl boshida.
+
+## 10. Keyingi bosqichlar uchun eslatmalar
 
 **7-bosqich:** `/api/orders/%E0%A4%A` kabi buzuq manzil 404 o'rniga 500 qaytaradi.
 
@@ -207,6 +213,7 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 - Saytda manzil yo'q, mijoz esa do'konga kelishi kerak: manzilni do'kon telefonda aytadi.
 - iPhone HEIC surati qabul qilinmaydi (telefon odatda o'zi JPG qilib beradi). Admin panel haqiqiy telefon suratlari bilan sinalmagan.
 - Admin formasi saqlanmagan o'zgarishda ogohlantiradi, faqat brauzerning "Orqaga" tugmasida emas.
+- Bot va Mini App faqat soxta Telegram bilan sinalgan, haqiqiy bot va telefonda hali yo'q.
 - Haqiqiy telefonda sinalmagan. Dev saytni telefondan kompyuterning IP manzili orqali ochsa, buyurtma ketmaydi: brauzer `crypto.randomUUID` ni faqat HTTPS yoki localhost'da beradi.
 - Mavjud bo'lmagan mahsulot yoki buyurtma manzili "topilmadi" sahifasini ko'rsatadi, lekin HTTP kodi 200 (noindex bilan).
 
@@ -217,7 +224,7 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 | Admin yaratish: `npm run admin:create` | Hozir |
 | Qutining haqiqiy narxi: admin paneldan o'zi yozadi | Istalgan payt |
 | Logotip ma'qulmi | Istalgan payt |
-| Bot tokeni (`.env` ga o'zi yozadi) va xabarlar boradigan guruh | 6-bosqich |
+| Bot tokeni va xabarlar boradigan guruh: serverda `server-telegram.sh` orqali o'zi yozadi (14-bo'lim) | Hozir |
 | Do'kon telefoni, ish vaqti: admin paneldan o'zi yozadi | 8-bosqich |
 | Mahsulotlar: nom, narx, surat (to'g'ridan olingan, fonsiz, 4:5, kamida 1000 px) | 8-bosqich |
 | Domen va VPS | 8-bosqich |
@@ -258,4 +265,5 @@ Azure, resurs guruhi `padarka-demo`, Ubuntu 24.04, North Central US. Azure kredi
 
 - Kod `/opt/padarka` da, xizmat `padarka` (systemd), oldida Caddy (HTTPS), baza PostgreSQL 16, suratlar `/opt/padarka/uploads`.
 - Kirish: `ssh -i ~/.ssh/padarka_demo azureuser@padarka-demo.northcentralus.cloudapp.azure.com`. SSH faqat ruxsat berilgan IP dan ochiq (NSG qoidasi `ssh`).
+- Telegram: `sudo bash /opt/padarka/scripts/server-telegram.sh` token va guruh raqamini so'raydi, `.env` ga yozadi va saytni qayta ishga tushiradi.
 - Yangilash: `git archive` bilan arxiv, serverda eski `src` o'rniga ochiladi, so'ng `npm ci`, `db:migrate`, `build` va xizmatni qayta ishga tushirish. `.env` va `uploads` ga tegilmaydi.

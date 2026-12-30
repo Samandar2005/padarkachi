@@ -49,7 +49,7 @@ export function useQuote(items: CartItem[], onAnswer: () => void) {
         const answer = await postJson(
           "/api/cart/quote",
           body,
-          controller.signal,
+          { signal: controller.signal },
         );
         if (controller.signal.aborted) return;
         if (!answer?.ok) {

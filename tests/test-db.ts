@@ -7,6 +7,14 @@ import * as schema from "@/db/schema";
 
 const TEST_DATABASE = "padarka_test";
 
+// A developer's `.env` can hold a real bot. No test may reach it: Telegram is
+// off unless a test turns it on with a local stand-in.
+for (const name of Object.keys(process.env)) {
+  if (name === "APP_URL" || name.startsWith("TELEGRAM_")) {
+    delete process.env[name];
+  }
+}
+
 export type TestDb = PgDatabase<NodePgQueryResultHKT, typeof schema>;
 
 /** Tests drop and rebuild their database, so any other target is refused. */

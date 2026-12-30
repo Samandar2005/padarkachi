@@ -7,6 +7,7 @@ import { getDb } from "@/db/client";
 import { messages } from "@/messages";
 import { pickupDays, shopClock } from "@/server/pickup";
 import { getShopInfo } from "@/server/shop";
+import { getTelegram } from "@/server/telegram-config";
 
 export const metadata: Metadata = {
   title: messages.cart.title,
@@ -33,6 +34,7 @@ async function CheckoutWithTimes() {
       days={pickupDays(now, shop)}
       today={shopClock(now, shop.timezone).date}
       shopPhone={shop.phone}
+      telegram={getTelegram() !== null}
     />
   );
 }

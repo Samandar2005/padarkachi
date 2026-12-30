@@ -8,6 +8,7 @@ import {
   readJson,
   route,
 } from "@/server/http";
+import { wakeSender } from "@/server/telegram";
 
 const STATUS = {
   invalid_input: 400,
@@ -28,6 +29,7 @@ export const POST = route(
       { orderId, adminId: admin.id },
       await readJson(request),
     );
+    if (result.ok) wakeSender();
     return result.ok
       ? json(result.value)
       : errorResponse(STATUS[result.error.code], result.error);

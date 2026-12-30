@@ -290,6 +290,59 @@ export const payments = pgTable(
   ],
 );
 
+// Telegram
+
+/**
+ * Who gets the message follows from its kind: the customer of the order, or the
+ * admin group.
+ */
+export const telegramMessageKind = pgEnum("telegram_message_kind", [
+  "order_created",
+  "order_confirmed",
+  "order_ready",
+  "order_cancelled",
+  "admin_new_order",
+]);
+
+export const telegramMessageStatus = pgEnum("telegram_message_status", [
+  "pending",
+  "sent",
+  /** Given up; `error` says why. */
+  "failed",
+  /** Not needed any more, for example after a newer status. */
+  "skipped",
+]);
+
+/**
+ * Messages to send. A row is written in the transaction of the change it tells
+ * about. The text is made when it is sent, so no customer data is copied here.
+ */
+export const telegramMessages = pgTable(
+  "telegram_messages",
+  {
+    id: id(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    kind: telegramMessageKind("kind").notNull(),
+    status: telegramMessageStatus("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    /** While a sender works on the row, the time another one may take over. */
+    nextAttemptAt: timestamptz("next_attempt_at").notNull().defaultNow(),
+    /** A `TelegramFailure` of the last attempt. */
+    error: text("error"),
+    finishedAt: timestamptz("finished_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // One recipient per kind, so this also means once per recipient.
+    unique("telegram_messages_order_id_kind_unique").on(t.orderId, t.kind),
+    index("telegram_messages_pending_idx")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
 // Store settings
 
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";

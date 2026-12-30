@@ -12,6 +12,8 @@ import { messages } from "@/messages";
 import { getPublicOrder, type OrderStatus } from "@/server/orders";
 import { shopClock } from "@/server/pickup";
 import { getShopInfo } from "@/server/shop";
+import { botLink } from "@/server/telegram";
+import { startPayload } from "@/server/telegram-customers";
 
 const text = messages.cart.order;
 
@@ -61,7 +63,11 @@ async function Order({ params }: { params: Params }) {
   return (
     <>
       {status !== "picked_up" && status !== "cancelled" && (
-        <FollowStatus token={token} status={status} />
+        <FollowStatus
+          token={token}
+          status={status}
+          telegram={order.telegram}
+        />
       )}
       <h1 className="title">{text.number(order.orderNumber)}</h1>
       <div className={styles.order}>
@@ -79,6 +85,9 @@ async function Order({ params }: { params: Params }) {
             </div>
           ) : (
             <StatusPath status={status} />
+          )}
+          {status !== "cancelled" && status !== "picked_up" && (
+            <TelegramLine token={token} connected={order.telegram} />
           )}
           <dl className={styles.facts}>
             <div>
@@ -142,6 +151,31 @@ async function Order({ params }: { params: Params }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Where messages about the order go, or how to get them. */
+function TelegramLine({
+  token,
+  connected,
+}: {
+  token: string;
+  connected: boolean;
+}) {
+  const link = botLink();
+  if (!link) return null;
+  if (connected) return <p className="muted">{messages.telegram.order.connected}</p>;
+  return (
+    <div>
+      <a
+        href={`${link}?start=${startPayload(token)}`}
+        target="_blank"
+        rel="noreferrer"
+        className="btn btn-quiet btn-small"
+      >
+        {messages.telegram.order.connect}
+      </a>
+    </div>
   );
 }
 

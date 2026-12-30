@@ -23,6 +23,8 @@ import {
 } from "./input";
 import { checkPickup, type PickupProblem } from "./pickup";
 import { fail, ok, type Result } from "./result";
+import { getTelegram } from "./telegram-config";
+import { queueMessages } from "./telegram-outbox";
 
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
 
@@ -86,6 +88,7 @@ export async function createOrder(
   input: unknown,
   { source, customerId }: OrderOrigin,
   now = new Date(),
+  telegram = getTelegram(),
 ): Promise<Result<CreatedOrder, CreateOrderError>> {
   const parsed = orderInput.safeParse(input);
   if (!parsed.success) return fail(invalidInput(parsed.error));
@@ -204,6 +207,12 @@ export async function createOrder(
     await tx
       .insert(orderStatusHistory)
       .values({ orderId: order.id, toStatus: "new" });
+    await queueMessages(
+      tx,
+      telegram,
+      { id: order.id, status: "new", customerId },
+      now,
+    );
 
     return ok({
       orderNumber: order.orderNumber,
@@ -226,6 +235,8 @@ export type PublicOrder = {
     quantity: number;
   }[];
   shop: { phone: string | null };
+  /** Whether messages about it go to a Telegram account, not to which one. */
+  telegram: boolean;
 };
 
 /**
@@ -246,6 +257,7 @@ export async function getPublicOrder(
       pickupAt: orders.pickupAt,
       total: orders.total,
       shop: { phone: storeSettings.phone },
+      telegram: sql<boolean>`${orders.customerId} is not null`,
     })
     .from(orders)
     // The settings table always has exactly one row.
@@ -296,6 +308,7 @@ export async function changeOrderStatus(
   db: Db,
   change: StatusChange,
   now = new Date(),
+  telegram = getTelegram(),
 ): Promise<Result<{ status: OrderStatus }, StatusChangeError>> {
   const { orderId, adminId, to } = change;
   let reason: string | null = null;
@@ -308,7 +321,11 @@ export async function changeOrderStatus(
   return db.transaction(async (tx) => {
     // The second of two parallel changes waits here and sees the new status.
     const [order] = await tx
-      .select({ status: orders.status, total: orders.total })
+      .select({
+        status: orders.status,
+        total: orders.total,
+        customerId: orders.customerId,
+      })
       .from(orders)
       .where(eq(orders.id, orderId))
       .for("update");
@@ -327,6 +344,12 @@ export async function changeOrderStatus(
       toStatus: to,
       changedByAdminId: adminId,
     });
+    await queueMessages(
+      tx,
+      telegram,
+      { id: orderId, status: to, customerId: order.customerId },
+      now,
+    );
 
     if (to === "cancelled") await returnStock(tx, orderId);
     if (to === "picked_up") {

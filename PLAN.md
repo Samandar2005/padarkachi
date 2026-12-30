@@ -1,6 +1,6 @@
 # PADARKA UZ: sayt va Telegram bot rejasi
 
-Holat: reja tasdiqlangan. 1–5-bosqichlar tayyor (2026-12-30), navbatda 6-bosqich (bot va Mini App). Loyiha papkasi: `C:\Users\group\Desktop\Test\padarka`.
+Holat: reja tasdiqlangan. 1–6-bosqichlar tayyor (2026-12-30), navbatdagisi egasining tasdig'idan keyin. Loyiha papkasi: `C:\Users\group\Desktop\Test\padarka`.
 
 ## 1. Kelishilgan qarorlar
 

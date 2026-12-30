@@ -70,6 +70,8 @@ export const cart = {
     `${total}lik buyurtma qabul qilingan yoki qilinmagan bo‘lishi mumkin. Uni qayta yuboring: ikkinchi buyurtma ochilmaydi.`,
   unresolvedChanged:
     "Siz ma’lumotlarni o‘zgartirdingiz, lekin avvalgi buyurtma qabul qilingan bo‘lishi mumkin. Avval uni qayta yuborib tekshiring, aks holda ikkita buyurtma ochilishi mumkin.",
+  unresolvedTelegram:
+    "Buyurtmangiz qabul qilingan bo‘lishi mumkin. Do‘konni yopib, botdan qayta oching va savatda buyurtmani qayta yuboring: ikkinchi buyurtma ochilmaydi.",
   resend: "Qayta yuborish",
   forget: "Eslatmani yopish",
 

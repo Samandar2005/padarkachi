@@ -1,0 +1,32 @@
+import { createHmac } from "node:crypto";
+import { getEnv } from "@/env";
+
+export type Telegram = {
+  token: string;
+  /** The group for new orders, once the owner has set it. */
+  adminChatId: number | null;
+  /**
+   * The public origin. Without it, as on a developer's computer, messages have
+   * no buttons and the webhook of the real server is left alone.
+   */
+  appUrl: string | null;
+  /** Only when a local stand-in replaces Telegram. */
+  apiRoot: string | undefined;
+};
+
+/** Null while there is no bot token: everything about Telegram is then off. */
+export function getTelegram(): Telegram | null {
+  const env = getEnv();
+  if (!env.TELEGRAM_BOT_TOKEN) return null;
+  return {
+    token: env.TELEGRAM_BOT_TOKEN,
+    adminChatId: env.TELEGRAM_ADMIN_CHAT_ID ?? null,
+    appUrl: env.APP_URL ?? null,
+    apiRoot: env.TELEGRAM_API_ROOT,
+  };
+}
+
+/** Derived, so that the owner has one secret less to set. */
+export function webhookSecret({ token }: Telegram): string {
+  return createHmac("sha256", token).update("padarka-webhook").digest("hex");
+}
