@@ -111,6 +111,9 @@
     font-size: 16px;
     color: var(--muted);
   }
+  .site-footer a[href^="tel:"] {
+    white-space: nowrap;
+  }
   .site-footer-name {
     margin-top: 70px;
     font: 400 clamp(60px, 17.2vw, 248px) / 0.8 var(--font-display);
