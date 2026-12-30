@@ -2,7 +2,7 @@
 
 Sovg'alar do'koni uchun sayt, Telegram Mini App va admin panel. Umumiy reja: [PLAN.md](PLAN.md).
 
-Hozir 4-bosqich tayyor: poydevor, asosiy mantiq, dizayn tizimi ([design/DIZAYN.md](design/DIZAYN.md)) va mijozlar sayti. Admin panel va bot hali yo'q.
+Hozir 5-bosqich tayyor: poydevor, asosiy mantiq, dizayn tizimi ([design/DIZAYN.md](design/DIZAYN.md)), mijozlar sayti va admin panel. Bot hali yo'q.
 
 ## Talablar
 
@@ -68,7 +68,8 @@ Baza fayllari loyihada emas, foydalanuvchi papkasidagi `padarka-pgdata` ichida t
 | `/mahsulot/[slug]` | Mahsulot |
 | `/savat` | Savat va buyurtma berish |
 | `/buyurtma/[token]` | Buyurtma holati, maxfiy havola orqali |
-| `/dokon` | Manzil, ish vaqti, aloqa |
+| `/admin` | Admin panel: buyurtmalar, mahsulotlar, toifalar, sozlamalar. Avval `npm run admin:create` |
+| `/rasm/[name]` | Admin yuklagan suratlar |
 
 Sayt holati: `/api/health` baza javob bersa 200, aks holda 503 qaytaradi.
 
@@ -81,6 +82,11 @@ Sayt holati: `/api/health` baza javob bersa 200, aks holda 503 qaytaradi.
 | `GET /api/orders/[token]` | Buyurtma holati, maxfiy havola orqali |
 | `POST /api/admin/login`, `POST /api/admin/logout` | Admin kirishi va chiqishi |
 | `GET /api/admin/me` | Hozir kirgan admin |
+| `POST /api/admin/products`, `PUT` va `DELETE /api/admin/products/[id]` | Mahsulot qo'shish, o'zgartirish, o'chirish |
+| `POST /api/admin/images` | Surat yuklash: so'rov tanasi faylning o'zi, 20 MB gacha |
+| `POST /api/admin/categories`, `PUT` va `DELETE /api/admin/categories/[id]`, `PUT /api/admin/categories/order` | Toifalar va ularning tartibi |
+| `POST /api/admin/orders/[id]/status` | Buyurtma holatini o'zgartirish |
+| `PUT /api/admin/settings` | Telefon va ish vaqti |
 
 Xato javobi: `{ "error": { "code", "message", ... } }`. Kod o'zgarmaydi, `message` esa mijozga ko'rsatiladigan matn.
 
@@ -97,10 +103,13 @@ Ilova bitta jarayon bo'lib, reverse proxy (nginx, Caddy) ortida ishlaydi. Urinis
 nginx uchun:
 
 ```
+client_max_body_size 20m;   # surat yuklash uchun
 proxy_pass http://127.0.0.1:3000;
 proxy_set_header Host $host;
 proxy_set_header X-Forwarded-For $remote_addr;
 proxy_set_header X-Forwarded-Proto $scheme;
 ```
+
+Yuklangan suratlar `UPLOAD_DIR` papkasida (standart: `uploads/`) turadi: ilova unga yoza olishi, u yangilashda o'chib ketmasligi va zaxira nusxaga kirishi kerak.
 
 Cheklov hisoblari xotirada turadi: ilova qayta ishga tushsa, nolga qaytadi.

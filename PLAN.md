@@ -1,6 +1,6 @@
 # PADARKA UZ: sayt va Telegram bot rejasi
 
-Holat: reja tasdiqlangan. 1–4-bosqichlar tayyor (2026-12-30), navbatda 5-bosqich (admin panel). Loyiha papkasi: `C:\dev\padarka`.
+Holat: reja tasdiqlangan. 1–5-bosqichlar tayyor (2026-12-30), navbatda 6-bosqich (bot va Mini App). Loyiha papkasi: `C:\Users\group\Desktop\Test\padarka`.
 
 ## 1. Kelishilgan qarorlar
 
@@ -19,7 +19,8 @@ Holat: reja tasdiqlangan. 1–4-bosqichlar tayyor (2026-12-30), navbatda 5-bosqi
 | To'plam yig'ish | Mijoz gul, atir, kosmetika va tabrikdan o'z qutisini yig'adi, to'plam oddiy savatga tushadi. Bitta buyurtmada bitta tabriknoma |
 | Quti | Pullik, vaqtincha 45 000 so'm (egasi keyin aniqlaydi). Bazada oddiy mahsulot kabi turadi: narxi va qoldig'i bor, ro'yxatlarda ko'rinmaydi |
 | Logotip | "Lenta bilan bog'langan oy", egasi topshirig'i bilan chizilgan: `design/logo/belgi.svg`. Almashtirish mumkin |
-| Domen va server | Hali yo'q |
+| Manzil | Do'kon egasi iltimosi bilan saytdan olib tashlangan |
+| Domen va server | Domen yo'q. Ko'rsatish uchun vaqtinchalik Azure server bor |
 
 ## 2. Nima quriladi
 
@@ -28,7 +29,7 @@ Holat: reja tasdiqlangan. 1–4-bosqichlar tayyor (2026-12-30), navbatda 5-bosqi
 - Bosh sahifa, kategoriyalar, qidiruv va filtr, mahsulot sahifasi
 - Savat va buyurtma: ism, telefon, olib ketish sanasi va vaqti, izoh, tabriknoma matni
 - Buyurtma holati sahifasi (maxfiy havola orqali)
-- Do'kon manzili, ish vaqti, aloqa
+- Ish vaqti va aloqa (sahifa pastida)
 
 **Telegram bot va Mini App**
 - Xuddi shu do'kon Telegram ichida ochiladi, mijoz Telegram hisobi orqali taniladi
@@ -40,7 +41,7 @@ Holat: reja tasdiqlangan. 1–4-bosqichlar tayyor (2026-12-30), navbatda 5-bosqi
 - Mahsulot: nom, tavsif, narx, chegirma, suratlar, variantlar (masalan, gul soni yoki hajm), qoldiq
 - Kategoriyalar
 - Buyurtmalar: yangi → tasdiqlandi → tayyor → olib ketildi / bekor qilindi
-- Do'kon sozlamalari: manzil, ish vaqti, telefon
+- Do'kon sozlamalari: ish vaqti, telefon
 
 **1-versiyaga kirmaydi:** Click/Payme, kuryer, boshqa tillar, bonus dasturi, promokod.
 
@@ -86,7 +87,7 @@ Har bosqich oxirida natija ko'rsatiladi. Keyingisi egasining tasdig'idan keyin b
 | Logotip ma'qulmi yoki o'zgartiriladimi | Istalgan payt |
 | Bot tokeni: @BotFather orqali o'zingiz olasiz va `.env` fayliga o'zingiz yozasiz, chatga yubormang | 6-bosqich |
 | Buyurtma xabarlari boradigan Telegram guruh | 6-bosqich |
-| Do'kon manzili, ish vaqti, telefon | 8-bosqich |
+| Ish vaqti, telefon (admin paneldan) | 8-bosqich |
 | Domen va VPS | 8-bosqich |
 | Mahsulot suratlari (to'g'ridan olingan, fonsiz), nomlari, narxlari | 8-bosqich |
 | Click/Payme shartnomasi | 9-bosqich |

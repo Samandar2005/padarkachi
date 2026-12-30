@@ -1,6 +1,6 @@
 # PADARKA UZ: butun loyiha bitta faylda
 
-Holat sanasi: 2026-12-30. **1–4-bosqichlar tayyor, navbatda 5-bosqich (admin panel).**
+Holat sanasi: 2026-12-30. **1–5-bosqichlar tayyor, navbatda 6-bosqich (bot va Mini App).**
 
 Bu fayl yangi chat (yoki yangi dasturchi) ishni to'xtagan joydan davom ettirishi uchun yozilgan. Batafsil manbalar: reja [PLAN.md](PLAN.md), dizayn qoidalari [design/DIZAYN.md](design/DIZAYN.md), buyruqlar va API [README.md](README.md). Farq chiqsa, o'sha fayllar va kodning o'zi to'g'ri hisoblanadi.
 
@@ -8,8 +8,9 @@ Bu fayl yangi chat (yoki yangi dasturchi) ishni to'xtagan joydan davom ettirishi
 
 Toshkentdagi PADARKA UZ sovg'alar do'koni ([Instagram](https://www.instagram.com/padarkachi_okaman/)) uchun sayt, Telegram bot va Mini App, admin panel. Sotiladi: gullar, atirlar, kosmetika.
 
-- **Kod:** asl nusxasi `C:\dev\padarka` da. Masofaviy git ombori yo'q, boshqa kompyuterga zip orqali ko'chiriladi (13-bo'lim).
-- **Git:** hali birorta commit qilinmagan. Zip ichida git tarixi yo'q.
+- **Kod:** `C:\Users\group\Desktop\Test\padarka`.
+- **Git:** `master`, masofaviy ombor: https://github.com/Samandar2005/padarkachi
+- **Demo:** https://padarka-demo.northcentralus.cloudapp.azure.com (vaqtinchalik, 14-bo'lim).
 
 ## 2. Egasi bilan ishlash qoidalari
 
@@ -35,7 +36,8 @@ Toshkentdagi PADARKA UZ sovg'alar do'koni ([Instagram](https://www.instagram.com
 | To'plam yig'ish | Mijoz qutini o'zi to'ldiradi, to'plam oddiy savatga tushadi |
 | Quti | Pullik, **vaqtincha 45 000 so'm**, egasi keyin aniqlaydi |
 | Logotip | "Lenta bilan bog'langan oy", `design/logo/belgi.svg`. Egasi keyin almashtirishi mumkin |
-| Domen, server | Hali yo'q |
+| Manzil | Do'kon egasining iltimosi bilan saytdan olib tashlangan (2026-12-30). Bazadagi `address` ustuni qolgan, lekin hech qayerda ko'rsatilmaydi |
+| Domen, server | Domen yo'q. Ko'rsatish uchun vaqtinchalik Azure server bor |
 
 1-versiyaga kirmaydi: Click/Payme, kuryer, boshqa tillar, bonus dasturi, promokod.
 
@@ -47,8 +49,8 @@ Toshkentdagi PADARKA UZ sovg'alar do'koni ([Instagram](https://www.instagram.com
 | 2 | Asosiy mantiq: katalog, savat, buyurtma, qoldiq, admin kirishi | Testlar o'tadi, qoldiqdan ortiq sotib bo'lmaydi | Opus, high | ✅ |
 | 3 | Dizayn tizimi | Egasi tasdiqlagan | Orchestrator, Sonnet medium | ✅ |
 | 4 | Sayt | Telefon va kompyuterda to'liq buyurtma beriladi | Sonnet, medium (amalda bosh sahifa va savatni Opus yozdi) | ✅ |
-| **5** | **Admin panel** | **Mahsulot qo'shiladi, buyurtma holati o'zgaradi** | **Sonnet, medium** | **Navbatda** |
-| 6 | Bot va Mini App | Telegram ichida buyurtma beriladi, xabarlar keladi | Opus, high | |
+| 5 | Admin panel | Mahsulot qo'shiladi, buyurtma holati o'zgaradi | Server qismi: Opus, high. Sahifalar: Sonnet, medium | ✅ |
+| **6** | **Bot va Mini App** | **Telegram ichida buyurtma beriladi, xabarlar keladi** | **Opus, high** | **Navbatda** |
 | 7 | Tekshiruv: xavfsizlik, tezlik, xatolar | Jiddiy xato qolmagan | Xavfsizlik: Opus, high. Matn: Haiku, low | |
 | 8 | Ishga tushirish: server, domen, zaxira nusxa, haqiqiy mahsulotlar | Sayt va bot ochiq ishlaydi | Sonnet, high | |
 | 9 | Click/Payme, rus va boshqa tillar | Alohida reja | Keyin | |
@@ -67,7 +69,7 @@ Tekshiruv: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Bir
 
 - 3000-port band bo'lsa, oldingi chatdan qolgan dev server ishlab turgan bo'lishi mumkin.
 - Testlar `padarka_test` bazasini har safar noldan quradi, shuning uchun bir vaqtda bitta `npm test` ishlaydi.
-- Oxirgi natija: 238 ta testning hammasi o'tgan, typecheck, lint va build toza.
+- Oxirgi natija: 323 ta testning hammasi o'tgan, typecheck, lint va build toza.
 
 ## 6. Nima qurilgan
 
@@ -80,7 +82,13 @@ Tekshiruv: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Bir
 | `/mahsulot/[slug]` | Surat, tur tanlash, son, savatga solish |
 | `/savat` | Savat va buyurtma formasi |
 | `/buyurtma/[token]` | Buyurtma holati, maxfiy havola orqali |
-| `/dokon` | Manzil, ish vaqti, aloqa |
+| `/admin/kirish` | Admin kirishi |
+| `/admin/buyurtmalar`, `/admin/buyurtmalar/[id]` | Buyurtmalar, holatni o'zgartirish, sabab yozib bekor qilish |
+| `/admin/mahsulotlar`, `.../yangi`, `.../[id]` | Mahsulotlar: surat, narx, qoldiq, turlar |
+| `/admin/toifalar`, `/admin/sozlamalar` | Toifalar; telefon va ish vaqti |
+| `/rasm/[name]` | Yuklangan suratlar |
+
+Admin API: `/api/admin/{products,images,categories,orders,settings}`, ro'yxati README.md da. Qolgani:
 
 API: `POST /api/cart/quote`, `POST /api/orders`, `GET /api/orders/[token]`, `POST /api/admin/login`, `POST /api/admin/logout`, `GET /api/admin/me`, `GET /api/health`.
 
@@ -89,6 +97,7 @@ API: `POST /api/cart/quote`, `POST /api/orders`, `GET /api/orders/[token]`, `POS
 | Joy | Nima |
 |---|---|
 | `src/app/(shop)` | Mijoz sahifalari |
+| `src/app/admin`, `src/components/admin` | Admin panel, foni `paper` |
 | `src/app/api` | API |
 | `src/components/{shop,home,catalog,order}` | Sahifa qismlari |
 | `src/server` | Asosiy mantiq. Sahifalar, API va kelajakdagi bot shu funksiyalarni chaqiradi |
@@ -106,7 +115,7 @@ API: `POST /api/cart/quote`, `POST /api/orders`, `GET /api/orders/[token]`, `POS
 - `admins`, `admin_sessions`: parol va sessiya tokeni faqat xesh ko'rinishida.
 - `customers`: Telegram mijozlari uchun, hozir bo'sh.
 - `orders`, `order_items` (nom va narx buyurtma paytidagi nusxa), `order_status_history`, `payments`.
-- `store_settings`: bitta qator: nom, manzil, telefon, ish vaqti, vaqt mintaqasi.
+- `store_settings`: bitta qator: nom, manzil (ishlatilmaydi), telefon, ish vaqti, vaqt mintaqasi.
 
 Narx butun so'mda.
 
@@ -161,33 +170,21 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 - Izohlar inglizcha va qisqa, hujjatlar o'zbekcha.
 - Yangi mantiqqa test yoziladi (`withRollback` `tests/test-db.ts` da, namunalar `tests/fixtures.ts` da).
 
-## 9. Keyingi ish: 5-bosqich, admin panel
+## 9. Admin panel (5-bosqich, tayyor)
 
-**Tayyor mezon:** egasi admin panelga kirib mahsulot qo'sha oladi va buyurtma holatini o'zgartira oladi. Fon: `data-surface="paper"`.
+**Kirish:** admin faqat terminalda yaratiladi (`npm run admin:create`), parolni egasi o'zi kiritadi. Har admin sahifasi va API yo'li `requireAdmin()` ni birinchi chaqiradi.
 
-**Allaqachon bor**
-- Kirish va chiqish mantig'i: `logIn`, `logOut`, `startAdminSession`, `endAdminSession`, API yo'llari. Sessiya 7 kun, urinishlar cheklangan.
-- `requireAdmin(loginPath)`: har admin sahifasi va API yo'lida **birinchi** chaqiriladi. Sahifa kirish manzilini beradi, API hech narsa bermaydi (401).
-- `changeOrderStatus(db, { orderId, adminId, to, reason })`: qoldiq, tarix va to'lovni o'zi boshqaradi. Holat boshqa yo'l bilan o'zgartirilmaydi.
-- Admin `npm run admin:create` bilan yaratiladi. Buni egasi terminalda o'zi bajaradi, parolni o'zi kiritadi. Bajarilgan-bajarilmagani tekshirilmagan.
+**Buzilmasin**
+- Qulflar tartibi: mahsulot → variantlar (id bo'yicha) → toifa. Buyurtma faqat variantlarni qulflaydi.
+- Qoldiq forma ochilgandagi son (`stockWas`) bilan birga yuboriladi. Egasi tegmagan qoldiq yozilmaydi, tegilgani esa bu orada o'zgargan bo'lsa, `stock_changed` bilan qaytadi.
+- Saqlangan variant o'chirilmaydi, faqat sotuvdan olinadi. Mahsulot faqat hech kim buyurtma qilmagan bo'lsa o'chadi, aks holda yashiriladi. Quti o'chirilmaydi.
+- Slug yaratilganda qo'yiladi va nom o'zgarsa ham o'zgarmaydi: bosh sahifa `gullar`, `atirlar`, `kosmetika` ga tayanadi.
+- `priceItems` avval variantlarni qulflaydi, keyin alohida so'rovda o'qiydi. Bittaga birlashtirilsa, hozirgina yashirilgan mahsulot sotilib ketadi.
 
-**Quriladi (rejadan)**
-1. Kirish sahifasi va admin ramkasi (menyu, chiqish).
-2. Buyurtmalar: ro'yxat, holat bo'yicha filtr, bitta buyurtma sahifasi (mijoz, telefon, vaqt, tarkib, tabrik, izoh, tarix), holatni o'zgartirish, sabab yozib bekor qilish.
-3. Mahsulotlar: nom, tavsif, kategoriya, variantlar (narx, eski narx, qoldiq), suratlar, faolligi, to'plamga kirishi. Quti narxi ham shu yerdan o'zgaradi.
-4. Kategoriyalar.
-5. Do'kon sozlamalari: manzil, telefon, ish vaqti.
-
-**Takliflar va ehtiyot joylar (egasi bilan kelishilmagan, qurishda hal qilinadi)**
-- Manzillar: `/admin`, `/admin/buyurtmalar`, `/admin/mahsulotlar` va hokazo, `src/app/admin` ichida. Noindex qo'yiladi.
-- Mahsulotni bazadan o'chirish o'rniga yashirish (`is_active`) ma'qul: variant o'chsa, bekor qilingan buyurtmaning qoldig'i qaytmaydi.
-- Qoldiq tahrirlanayotganda yangi buyurtma tushishi mumkin. Forma eski sonni ustidan yozib yubormasligi kerak: qatorni qulflash yoki eski qiymatni solishtirish.
-- Bir nechta variant qulflansa, tartib id bo'yicha bo'lsin, aks holda buyurtma bilan o'zaro qulflanish chiqadi.
-- `readJson` 16 KB dan katta so'rovni olmaydi, surat yuklash uchun alohida yo'l kerak. Yuklangan surat `public/` ga qo'yilmasin: `next start` build'dan keyin qo'shilgan fayllarni bermaydi. Alohida papka va uni beruvchi yo'l kerak, papka 8-bosqichda zaxira nusxaga ham kiradi.
-- Yuklangan fayl turi mazmuniga qarab tekshiriladi, hajmi cheklanadi, nomini server beradi, SVG qabul qilinmaydi.
-- Admin buyurtmalarni telefondan ham ko'radi: jadval 360 px da ham o'qilsin.
-
-**Tekshiruv:** yangi mantiq testlari; kirmagan odamga hamma admin sahifa va API yopiqligi; brauzerda mahsulot qo'shib, uni saytda ko'rish va sotib olish; buyurtmani hamma holatdan o'tkazish; bekor qilinganda qoldiq qaytishi; kompyuter va telefon o'lchami; `npm run build`. Sinov yozuvlari oxirida tozalanadi, faqat o'zi yaratganlari.
+**Suratlar**
+- `UPLOAD_DIR` da (standart: `uploads/`) saqlanadi, `/rasm/...` dan beriladi. JPG, PNG, WebP, 20 MB gacha. Turi mazmuniga qarab aniqlanadi, 1600×2000 ga kichraytiriladi, metama'lumoti (joylashuv) o'chadi.
+- Foni bor oddiy surat nomi `-foto.webp` bilan tugaydi, sayt uni doira ichiga kesib qo'yadi. Fonsiz surat avvalgidek ko'rinadi.
+- Fayllar diskdan o'chirilmaydi, ishlatilmayotganlari yig'ilib boradi.
 
 ## 10. Keyingi bosqichlar uchun eslatmalar
 
@@ -199,13 +196,17 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 **7-bosqich:** `/api/orders/%E0%A4%A` kabi buzuq manzil 404 o'rniga 500 qaytaradi.
 
 **8-bosqich**
+- `UPLOAD_DIR` zaxira nusxaga kiradi va yangilashda o'chib ketmasin. nginx ishlatilsa, `client_max_body_size 20m` kerak.
 - `metadataBase` ga domen yoziladi, namunaviy mahsulotlar va `public/namuna` olib tashlanadi.
 - Proxy talablari README.md da. Shaxsiy ma'lumotlarni O'zbekistonda saqlash talabi borligi uchun mahalliy VPS tavsiya etiladi, aniq talablar oldindan tekshiriladi.
 
 ## 11. Hozirgi cheklovlar
 
-- Mahsulot, surat, narx, manzil va telefon namuna. Suratlarni sun'iy intellekt chizgan, haqiqiy mahsulot o'rnida ishlatilmaydi.
+- Mahsulot, surat, narx va telefon namuna. Suratlarni sun'iy intellekt chizgan, haqiqiy mahsulot o'rnida ishlatilmaydi.
 - Bitta buyurtmada bitta tabriknoma: ikki to'plam yig'ilsa, tabriklar bitta matnga qo'shiladi.
+- Saytda manzil yo'q, mijoz esa do'konga kelishi kerak: manzilni do'kon telefonda aytadi.
+- iPhone HEIC surati qabul qilinmaydi (telefon odatda o'zi JPG qilib beradi). Admin panel haqiqiy telefon suratlari bilan sinalmagan.
+- Admin formasi saqlanmagan o'zgarishda ogohlantiradi, faqat brauzerning "Orqaga" tugmasida emas.
 - Haqiqiy telefonda sinalmagan. Dev saytni telefondan kompyuterning IP manzili orqali ochsa, buyurtma ketmaydi: brauzer `crypto.randomUUID` ni faqat HTTPS yoki localhost'da beradi.
 - Mavjud bo'lmagan mahsulot yoki buyurtma manzili "topilmadi" sahifasini ko'rsatadi, lekin HTTP kodi 200 (noindex bilan).
 
@@ -213,11 +214,11 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 
 | Nima | Qachon |
 |---|---|
-| Admin yaratish: `npm run admin:create` | 5-bosqich |
-| Qutining haqiqiy narxi | 5-bosqich |
+| Admin yaratish: `npm run admin:create` | Hozir |
+| Qutining haqiqiy narxi: admin paneldan o'zi yozadi | Istalgan payt |
 | Logotip ma'qulmi | Istalgan payt |
 | Bot tokeni (`.env` ga o'zi yozadi) va xabarlar boradigan guruh | 6-bosqich |
-| Do'kon manzili, telefoni, ish vaqti | 8-bosqich |
+| Do'kon telefoni, ish vaqti: admin paneldan o'zi yozadi | 8-bosqich |
 | Mahsulotlar: nom, narx, surat (to'g'ridan olingan, fonsiz, 4:5, kamida 1000 px) | 8-bosqich |
 | Domen va VPS | 8-bosqich |
 | Click/Payme shartnomasi | 9-bosqich |
@@ -225,7 +226,7 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 ## 13. Boshqa kompyuterda ochish (Windows)
 
 1. Node.js 22.12 yoki yangirog'ini va PostgreSQL 16 ni o'rnating.
-2. `padarka.zip` ni oching, masalan `C:\dev\padarka` ga. OneDrive ichiga qo'ymang.
+2. Kodni GitHub'dan oling (`git clone`), masalan `C:\dev\padarka` ga. OneDrive ichiga qo'ymang.
 3. Loyiha papkasida Buyruqlar satrini (cmd) oching. PowerShell'da `npm` "running scripts is disabled" desa ham cmd ishlaydi.
 4. `.env.example` dan nusxa olib, `.env` deb nomlang va unga PostgreSQL papkasini yozing. Parolga tegmang, uni keyingi qadam o'zi qo'yadi:
 
@@ -247,6 +248,14 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 
 Kompyuter qayta yoqilganda faqat `npm run db:start` va `npm run dev` kerak.
 
-Zip ichida yo'q narsalar: `.env` (har kompyuterda o'zining paroli bo'ladi), baza ma'lumotlari (`db:seed` namunalarni qaytadan qo'shadi, admin va buyurtmalar ko'chmaydi), `node_modules`. Yig'ish va birinchi ochilishda internet kerak: shriftlar Google Fonts'dan olinadi.
+GitHub'da yo'q narsalar: `uploads` (yuklangan suratlar), `.env` (har kompyuterda o'zining paroli bo'ladi), baza ma'lumotlari (`db:seed` namunalarni qaytadan qo'shadi, admin va buyurtmalar ko'chmaydi), `node_modules`. Yig'ish va birinchi ochilishda internet kerak: shriftlar Google Fonts'dan olinadi.
 
-Ikki kompyuterda parallel o'zgartirilsa, nusxalar bir-biridan ajralib ketadi: bittasida davom ettiring yoki git ombori oching.
+Ikki kompyuterda parallel o'zgartirilsa, nusxalar bir-biridan ajralib ketadi: ishni git orqali (`pull`, `push`) olib boring.
+
+## 14. Demo server (vaqtinchalik)
+
+Azure, resurs guruhi `padarka-demo`, Ubuntu 24.04, North Central US. Azure krediti 2027-01-24 da tugaydi, server o'shanda to'xtaydi. Boshqa Azure serverlariga tegilmaydi.
+
+- Kod `/opt/padarka` da, xizmat `padarka` (systemd), oldida Caddy (HTTPS), baza PostgreSQL 16, suratlar `/opt/padarka/uploads`.
+- Kirish: `ssh -i ~/.ssh/padarka_demo azureuser@padarka-demo.northcentralus.cloudapp.azure.com`. SSH faqat ruxsat berilgan IP dan ochiq (NSG qoidasi `ssh`).
+- Yangilash: `git archive` bilan arxiv, serverda eski `src` o'rniga ochiladi, so'ng `npm ci`, `db:migrate`, `build` va xizmatni qayta ishga tushirish. `.env` va `uploads` ga tegilmaydi.
