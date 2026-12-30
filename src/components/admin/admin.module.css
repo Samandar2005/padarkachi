@@ -1,0 +1,275 @@
+/* Layout of the admin panel. The parts themselves are in styles/ui.css. */
+.root {
+  min-height: 100dvh;
+}
+/* The shop's message would otherwise lie on the menu of a phone. */
+.root :global(.toaster) {
+  bottom: 96px;
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.who {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.main {
+  flex: 1;
+  width: min(960px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+  padding-block: var(--space-5) var(--space-7);
+}
+
+/* On a phone at the bottom, under the thumb; it sticks and never hides the end. */
+.nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 2px;
+  padding: 6px 4px max(6px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.nav a {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  border-radius: var(--round-control);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.nav a[aria-current="page"] {
+  background: var(--action);
+  color: var(--on-action);
+}
+
+.stack,
+.form {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+.form {
+  max-width: 640px;
+  gap: var(--space-5);
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.login {
+  display: grid;
+  align-content: center;
+  gap: var(--space-5);
+  width: min(420px, 100% - 2 * var(--gutter));
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding-block: var(--space-6);
+}
+.login form {
+  display: grid;
+  gap: var(--space-4);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+.filters > * {
+  flex: 1 1 220px;
+}
+.filters > button {
+  flex: 0 0 auto;
+}
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+.wait {
+  height: 88px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.tap {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-size: var(--size-lead);
+  font-weight: 500;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: var(--space-6);
+  align-items: start;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.words {
+  overflow-wrap: anywhere;
+}
+
+/* The product form */
+.group,
+.variant {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: stretch;
+  padding: 0;
+  border: 0;
+}
+.variant {
+  padding: var(--space-4);
+  border-radius: var(--round-card);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.group legend {
+  margin-bottom: var(--space-3);
+}
+/* A legend sits in the border; floating puts it inside the card instead. */
+.variant legend {
+  float: left;
+  width: 100%;
+}
+.variant legend + * {
+  clear: both;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-4) var(--space-3);
+}
+.photos li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.photos img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: var(--round-control);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.photos progress {
+  width: 100%;
+  accent-color: var(--action);
+}
+.photoButtons {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.photoButtons button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.danger {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.category {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--round-card);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.categoryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+/* On a wide screen the menu moves under the top bar. */
+@media (min-width: 761px) {
+  .root :global(.toaster) {
+    bottom: 24px;
+  }
+  .nav {
+    position: static;
+    order: -1;
+    display: flex;
+    justify-content: center;
+    padding-block: 6px;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav a {
+    min-height: var(--tap);
+    padding-inline: var(--space-5);
+    font-size: 16px;
+  }
+  .top {
+    order: -2;
+  }
+}

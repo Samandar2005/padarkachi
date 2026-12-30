@@ -2,6 +2,7 @@ import { isIPv4, isIPv6 } from "node:net";
 import { DrizzleQueryError } from "drizzle-orm";
 import { connection } from "next/server";
 import { messages } from "@/messages";
+import { parseId } from "./input";
 
 // Shared by the route handlers: they parse, call business logic and answer.
 
@@ -63,7 +64,9 @@ export function route<Context>(
     // Outside the try: during the build this call stops prerendering.
     await connection();
     try {
-      if (request.method !== "GET" && !isSameOrigin(request)) {
+      // Next.js answers HEAD with the GET handler.
+      const reads = request.method === "GET" || request.method === "HEAD";
+      if (!reads && !isSameOrigin(request)) {
         throw new HttpError(403, "forbidden_origin");
       }
       return await handler(request, context);
@@ -88,14 +91,14 @@ export function isSameOrigin(request: Request): boolean {
   return new URL(origin).host === host.toLowerCase();
 }
 
-/** Reads a small JSON body, stopping as soon as it turns out too large. */
-export async function readJson(request: Request): Promise<unknown> {
-  const type = request.headers.get("content-type")?.split(";")[0]?.trim();
-  if (type?.toLowerCase() !== "application/json") {
-    throw new HttpError(415, "unsupported_media_type");
-  }
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
-    throw new HttpError(413, "payload_too_large");
+/** Reads a body, stopping as soon as it turns out too large. */
+export async function readBytes(
+  request: Request,
+  maxBytes: number,
+  tooLarge: ErrorCode,
+): Promise<Buffer> {
+  if (Number(request.headers.get("content-length")) > maxBytes) {
+    throw new HttpError(413, tooLarge);
   }
 
   const chunks: Uint8Array[] = [];
@@ -103,16 +106,37 @@ export async function readJson(request: Request): Promise<unknown> {
   // The header can be missing, so the bytes are counted as well.
   for await (const chunk of request.body ?? []) {
     size += chunk.byteLength;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "payload_too_large");
+    if (size > maxBytes) throw new HttpError(413, tooLarge);
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+/** Reads a small JSON body. */
+export async function readJson(
+  request: Request,
+  maxBytes = MAX_BODY_BYTES,
+): Promise<unknown> {
+  const type = request.headers.get("content-type")?.split(";")[0]?.trim();
+  if (type?.toLowerCase() !== "application/json") {
+    throw new HttpError(415, "unsupported_media_type");
+  }
+  const body = await readBytes(request, maxBytes, "payload_too_large");
   try {
-    return JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
-    );
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
   } catch {
     throw new HttpError(400, "invalid_json");
   }
+}
+
+/** The `[id]` of a URL; anything that cannot be an id answers 404. */
+export async function idParam(
+  params: Promise<{ id: string }>,
+  notFound: ErrorCode,
+): Promise<number> {
+  const id = parseId((await params).id);
+  if (id === null) throw new HttpError(404, notFound);
+  return id;
 }
 
 /**

@@ -9,6 +9,9 @@
 /out/
 next-env.d.ts
 
+# uploaded photos
+/uploads/
+
 # typescript
 *.tsbuildinfo
 

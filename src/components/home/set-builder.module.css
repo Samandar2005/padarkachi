@@ -80,6 +80,14 @@
   height: auto;
   animation: drop var(--drop);
 }
+/* Page styles win over ui.css, so the crop is repeated where they would undo it. */
+.item img[data-photo] {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.row img[data-photo] {
+  align-self: center;
+}
 .tall {
   z-index: 1;
   bottom: 41cqw;
@@ -89,6 +97,11 @@
   z-index: 2;
   bottom: 50cqw;
   width: 37cqw;
+}
+/* A circle has no empty bottom edge, so it stands higher in the box. */
+.tall:has(img[data-photo]),
+.small:has(img[data-photo]) {
+  bottom: 55cqw;
 }
 .item span {
   position: absolute;

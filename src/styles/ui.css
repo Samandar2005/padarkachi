@@ -782,6 +782,90 @@
     background: #1d1826b3;
   }
 
+  /* A list of things that open: orders, products */
+  .rows {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .row-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3) var(--space-4);
+    align-items: center;
+    padding: var(--space-4);
+    border-radius: var(--round-card);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition: background var(--fast);
+  }
+  .row-link:hover {
+    background: var(--selected);
+  }
+  .row-end {
+    display: grid;
+    justify-items: end;
+    align-content: center;
+    gap: var(--space-2);
+  }
+  .row-media {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .row-media img {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+  }
+
+  /* A choice that is a link: a filter */
+  a.choice {
+    color: var(--text);
+    text-decoration: none;
+  }
+  a.choice[aria-current="page"] {
+    background: var(--action);
+    box-shadow: none;
+    color: var(--on-action);
+    font-weight: 500;
+  }
+
+  /* A button that holds a file input */
+  label.btn {
+    cursor: pointer;
+  }
+  label.btn:has(:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  /* An ordinary photo, with its own background, is cut into a circle */
+  img[data-photo] {
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .moon img[data-photo] {
+    width: 92%;
+    margin: 0 auto var(--space-3);
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .pick img[data-photo] {
+    justify-self: center;
+    width: calc(100% - 14px);
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .cart-line img[data-photo] {
+    height: 84px;
+    object-fit: cover;
+  }
+  .row-media img[data-photo] {
+    object-fit: cover;
+  }
+
   /* Admin table */
   .table-wrap {
     overflow-x: auto;
@@ -813,6 +897,18 @@
   }
   .table .num {
     text-align: right;
+  }
+
+  @media (max-width: 480px) {
+    .row-link:not(.row-media) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .row-link:not(.row-media) .row-end {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
   }
 
   @media (max-width: 760px) {

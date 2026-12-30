@@ -8,10 +8,8 @@ import {
   productVariants,
 } from "@/db/schema";
 import { MAX_CART_LINES, MAX_LINE_QUANTITY } from "@/lib/cart-limits";
-import { invalidInput, type InvalidInput } from "./input";
+import { invalidInput, rowId, type InvalidInput } from "./input";
 import { fail, ok, type Result } from "./result";
-
-const MAX_INTEGER = 2_147_483_647;
 
 export type CartItem = { variantId: number; quantity: number };
 
@@ -22,7 +20,7 @@ export type CartItem = { variantId: number; quantity: number };
 export const cartItems = z
   .array(
     z.object({
-      variantId: z.int().min(1).max(MAX_INTEGER),
+      variantId: rowId,
       quantity: z.int().min(1).max(MAX_LINE_QUANTITY),
     }),
   )
@@ -63,6 +61,28 @@ export type Cart = {
 };
 
 /**
+ * Everything that locks several variants goes by id, otherwise two
+ * transactions could wait for each other.
+ *
+ * This is a query of its own on purpose. After waiting for an admin's edit, a
+ * locking query sees the new variant but still the old row of a joined product,
+ * so it would sell what has just been hidden. The next query sees everything.
+ */
+async function lockVariants(db: Db, items: CartItem[]) {
+  await db
+    .select({ id: productVariants.id })
+    .from(productVariants)
+    .where(
+      inArray(
+        productVariants.id,
+        items.map((item) => item.variantId),
+      ),
+    )
+    .orderBy(asc(productVariants.id))
+    .for("no key update");
+}
+
+/**
  * Prices merged cart items from the database. With `lock`, the variant rows
  * stay locked until the transaction ends, so stock and price cannot change.
  */
@@ -71,7 +91,8 @@ export async function priceItems(
   items: CartItem[],
   { lock = false } = {},
 ): Promise<Cart> {
-  const query = db
+  if (lock) await lockVariants(db, items);
+  const rows = await db
     .select({
       variantId: productVariants.id,
       productSlug: products.slug,
@@ -93,13 +114,7 @@ export async function priceItems(
         eq(products.isActive, true),
         eq(categories.isActive, true),
       ),
-    )
-    // Rows are locked in this order. Everything that locks several variants
-    // goes by id, otherwise two transactions could wait for each other.
-    .orderBy(asc(productVariants.id));
-  const rows = await (lock
-    ? query.for("no key update", { of: productVariants })
-    : query);
+    );
 
   const byId = new Map(rows.map((row) => [row.variantId, row]));
   let total = 0;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** The input is not usable; `fields` names the top-level fields to correct. */
+/** The input is not usable; `fields` names the ones to correct. */
 export type InvalidInput = { code: "invalid_input"; fields: string[] };
 
 export function invalidInput(error: z.ZodError): InvalidInput {
@@ -9,6 +9,27 @@ export function invalidInput(error: z.ZodError): InvalidInput {
     .filter((field) => typeof field === "string");
   return { code: "invalid_input", fields: [...new Set(fields)] };
 }
+
+/** The same for forms with lists: whole paths, for example `variants.0.price`. */
+export function invalidPaths(error: z.ZodError): InvalidInput {
+  const paths = error.issues.map((issue) => issue.path.join("."));
+  return { code: "invalid_input", fields: [...new Set(paths.filter(Boolean))] };
+}
+
+const MAX_ID = 2_147_483_647;
+
+/** False for what PostgreSQL would refuse with an error, such as NaN. */
+export const isId = (value: number) =>
+  Number.isInteger(value) && value >= 1 && value <= MAX_ID;
+
+/** An id from a URL, or null when the text is not one. */
+export function parseId(text: string): number | null {
+  const id = /^[1-9]\d{0,9}$/.test(text) ? Number(text) : 0;
+  return isId(id) ? id : null;
+}
+
+/** An id inside a JSON body. */
+export const rowId = z.int().min(1).max(MAX_ID);
 
 /**
  * Drops control characters: they are never meant, and PostgreSQL refuses a NUL.

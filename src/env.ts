@@ -5,6 +5,11 @@ const envSchema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** Uploaded photos. A relative path starts at the project root. */
+  UPLOAD_DIR: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || "uploads"),
 });
 
 export type Env = z.infer<typeof envSchema>;

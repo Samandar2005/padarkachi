@@ -267,7 +267,8 @@ export async function getPublicOrder(
   return { ...order, items };
 }
 
-const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+/** In the order the admin panel shows the buttons. */
+export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   new: ["confirmed", "cancelled"],
   confirmed: ["ready", "cancelled"],
   ready: ["picked_up", "cancelled"],

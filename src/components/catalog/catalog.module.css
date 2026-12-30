@@ -92,6 +92,10 @@
   aspect-ratio: 4 / 5;
   object-fit: contain;
 }
+.thumb img[data-photo] {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
 .info,
 .buy {
   display: grid;
@@ -155,7 +159,10 @@
   }
 }
 @media (max-width: 760px) {
-  .product,
+  .product {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
   .filters {
     gap: var(--space-3);
   }

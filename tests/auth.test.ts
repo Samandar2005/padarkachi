@@ -203,7 +203,10 @@ describe("saveAdmin", () => {
         }
         expect(await db.$count(schema.adminSessions)).toBe(0);
       }
-    }));
+    }),
+    // Hashes 15 passwords, which is slow on a busy computer.
+    30_000,
+  );
 });
 
 describe("login throttling", () => {

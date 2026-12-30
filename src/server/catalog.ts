@@ -20,6 +20,7 @@ import {
   products,
   productVariants,
 } from "@/db/schema";
+import { clampInteger, containsWords, pageNumber } from "./search";
 
 // Everything here is public: a hidden category, product or variant must not
 // appear. A product without an active variant has no price, so it is hidden too.
@@ -60,11 +61,6 @@ export type ProductPage = {
 
 const DEFAULT_PAGE_SIZE = 24;
 const MAX_PAGE_SIZE = 60;
-const MAX_PAGE = 10_000;
-const MAX_SEARCH_LENGTH = 100;
-
-/** Characters people type for the apostrophe in o' and g'. */
-const APOSTROPHES = "'’‘ʻʼ`´′";
 
 const visibleProduct = and(
   eq(categories.isActive, true),
@@ -77,30 +73,9 @@ const listedProduct = and(visibleProduct, eq(products.isGiftBox, false));
 /** PostgreSQL refuses a NUL, which a crafted URL can contain. */
 const withoutNul = (value: string) => value.replaceAll("\0", "");
 
-function clampInteger(
-  value: number | undefined,
-  fallback: number,
-  max: number,
-): number {
-  if (value === undefined || !Number.isFinite(value)) return fallback;
-  return Math.min(Math.max(Math.trunc(value), 1), max);
-}
-
-/** Case and apostrophes do not matter, so "bo’yoq", "Bo'yoq" and "boyoq" match. */
-const searchable = (text: SQL) => sql`lower(translate(${text}, ${APOSTROPHES}, ''))`;
-
 /** Every word must occur in the name or the description. */
-function searchConditions(search: string): SQL[] {
-  const text = searchable(sql`${products.name} || ' ' || ${products.description}`);
-  return withoutNul(search)
-    .slice(0, MAX_SEARCH_LENGTH)
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => {
-      const pattern = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
-      return sql`${text} like ${searchable(sql`${pattern}::text`)}`;
-    });
-}
+export const productMatches = (search: string): SQL[] =>
+  containsWords(sql`${products.name} || ' ' || ${products.description}`, search);
 
 /** Only categories that have something to show. */
 export async function listCategories(
@@ -131,7 +106,7 @@ export async function listProducts(
   db: Db,
   query: ProductQuery = {},
 ): Promise<ProductPage> {
-  const page = clampInteger(query.page, 1, MAX_PAGE);
+  const page = pageNumber(query.page);
   const pageSize = clampInteger(
     query.pageSize,
     DEFAULT_PAGE_SIZE,
@@ -170,7 +145,7 @@ export async function listProducts(
     query.maxPrice === undefined || !Number.isSafeInteger(query.maxPrice)
       ? undefined
       : lte(offer.price, query.maxPrice),
-    ...searchConditions(query.search ?? ""),
+    ...productMatches(query.search ?? ""),
   );
 
   const order = {
@@ -243,7 +218,8 @@ export async function listProducts(
   };
 }
 
-async function firstImages(db: Db, productIds: number[]) {
+/** The first photo of each product that has one. */
+export async function firstImages(db: Db, productIds: number[]) {
   if (productIds.length === 0) return new Map<number, never>();
   const rows = await db
     .selectDistinctOn([productImages.productId], {

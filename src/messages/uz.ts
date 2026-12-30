@@ -104,6 +104,25 @@ export const uz = {
     shop_closed: "Tanlangan vaqtda do‘kon yopiq. Boshqa vaqtni tanlang.",
     invalid_cancel_reason: "Bekor qilish sababini yozing (300 belgigacha).",
     invalid_transition: "Buyurtmani bu holatga o‘tkazib bo‘lmaydi.",
+    // Admin panel
+    product_not_found: "Mahsulot topilmadi. Ro‘yxatni yangilang.",
+    product_changed:
+      "Mahsulot boshqa joyda o‘zgartirilgan. Sahifani yangilab, qayta kiriting.",
+    stock_changed:
+      "Siz tahrirlayotganda qoldiq o‘zgardi. Yangi sonni tekshirib, qayta saqlang.",
+    product_has_orders:
+      "Bu mahsulotga buyurtma berilgan, uni o‘chirib bo‘lmaydi. O‘rniga saytdan yashiring.",
+    gift_box_required:
+      "Sovg‘a qutisi to‘plam yig‘ish uchun kerak, uni o‘chirib bo‘lmaydi. O‘rniga saytdan yashiring.",
+    image_too_large: "Surat juda katta. 20 MB dan kichik suratni tanlang.",
+    image_not_supported:
+      "Bu faylni surat sifatida o‘qib bo‘lmadi. JPG, PNG yoki WebP suratni tanlang.",
+    image_not_found: "Surat topilmadi.",
+    category_not_found: "Toifa topilmadi. Ro‘yxatni yangilang.",
+    categories_changed:
+      "Toifalar ro‘yxati o‘zgargan. Sahifani yangilab, qayta tartiblang.",
+    category_not_empty:
+      "Bu toifada mahsulot bor. Avval ularni boshqa toifaga o‘tkazing.",
     // Admin login
     invalid_credentials: "Login yoki parol noto‘g‘ri.",
     unauthorized: "Avval tizimga kiring.",
