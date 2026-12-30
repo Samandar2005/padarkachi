@@ -92,7 +92,7 @@ export async function linkOrder(
   db: Db,
   user: TelegramUser,
   payload: string,
-  telegram: Pick<Telegram, "appUrl" | "card">,
+  telegram: Pick<Telegram, "appUrl">,
 ): Promise<Message | null> {
   const wanted = ordersOf(payload);
   if (!wanted) return null;

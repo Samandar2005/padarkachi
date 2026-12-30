@@ -57,15 +57,15 @@ export default function OrderPage({ params }: PageProps<"/buyurtma/[token]">) {
 async function Order({ params }: { params: Params }) {
   await connection();
   const { token } = await params;
-  const [order, { timezone }] = await Promise.all([
+  const [order, { timezone }, card] = await Promise.all([
     getPublicOrder(getDb(), token),
     getShopInfo(getDb()),
+    getPaymentCard(getDb()),
   ]);
   if (!order) notFound();
 
   const { status, payment, shop } = order;
   const isOver = status === "delivered" || status === "cancelled";
-  const card = getPaymentCard();
   // The bot takes receipts only for new orders.
   const receiptLink = status === "new" ? payLink(order.orderCode) : null;
   const paysNow =

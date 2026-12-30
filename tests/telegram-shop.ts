@@ -45,8 +45,6 @@ export async function openShop({ group = true } = {}) {
   if (group) vi.stubEnv("TELEGRAM_ADMIN_CHAT_ID", String(FAKE_GROUP));
   vi.stubEnv("TELEGRAM_API_ROOT", api.root);
   vi.stubEnv("APP_URL", "https://shop.test");
-  vi.stubEnv("PAYMENT_CARD_NUMBER", "8600 1234 1234 1234");
-  vi.stubEnv("PAYMENT_CARD_HOLDER", "NAMUNA EGASI");
   const server = await import("@/server/telegram");
   const { POST: webhook } = await import("@/app/api/telegram/webhook/route");
 

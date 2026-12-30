@@ -79,7 +79,13 @@ const emptiedTables = Object.values(schemaExports).filter(
   (value) => value instanceof PgTable,
 );
 
-/** Back to the state right after the migrations. */
+/** The shop of the tests takes card payments; see `global-setup.ts`. */
+export const TEST_CARD = {
+  cardNumber: "8600123412341234",
+  cardHolder: "NAMUNA EGASI",
+};
+
+/** Back to the state at the start of the run. */
 async function resetTestDatabase(db: TestDb): Promise<void> {
   // Much faster than TRUNCATE, which makes new files for every table and index.
   await db.transaction(async (tx) => {
@@ -93,6 +99,7 @@ async function resetTestDatabase(db: TestDb): Promise<void> {
     workingHours: null,
     timezone: "Asia/Tashkent",
     deliveryPrice: null,
+    ...TEST_CARD,
     botPhoto: null,
   });
 }

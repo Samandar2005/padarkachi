@@ -89,8 +89,10 @@ describe("the payment of an order", () => {
 
   it("has no time limit when nobody was told where to pay", () =>
     withRollback(async (db) => {
-      for (const telegram of [null, { ...TELEGRAM, card: null }]) {
-        const { id } = await placeFrom(db, AZIZA, telegram);
+      const withoutBot = await placeFrom(db, AZIZA, null);
+      await db.update(schema.storeSettings).set({ cardNumber: null });
+      const withoutCard = await placeFrom(db, AZIZA);
+      for (const { id } of [withoutBot, withoutCard]) {
         expect((await paymentOf(db, id)).payBefore).toBeNull();
       }
       expect(await cancelUnpaidOrders(db, after(10_000), TELEGRAM)).toBe(0);
@@ -546,6 +548,8 @@ describe("at the same moment", () => {
           phone: "901234567",
           workingHours,
           deliveryPrice: 20_000,
+          cardNumber: null,
+          cardHolder: null,
         }),
       ]);
       expect(saved.ok).toBe(true);

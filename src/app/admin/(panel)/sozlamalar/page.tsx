@@ -10,6 +10,7 @@ import { getDb } from "@/db/client";
 import { messages } from "@/messages";
 import { requireAdmin } from "@/server/admin-session";
 import { getAdminTelegram } from "@/server/admin-telegram";
+import { getPaymentCard } from "@/server/payments";
 import { getShopInfo } from "@/server/shop";
 
 export const metadata: Metadata = { title: messages.admin.settings };
@@ -35,12 +36,16 @@ export default function SettingsPage() {
 async function Settings() {
   await connection();
   await requireAdmin("/admin/kirish");
-  const { phone, workingHours, deliveryPrice } = await getShopInfo(getDb());
+  const [{ phone, workingHours, deliveryPrice }, card] = await Promise.all([
+    getShopInfo(getDb()),
+    getPaymentCard(getDb()),
+  ]);
   return (
     <SettingsForm
       phone={phone}
       workingHours={workingHours}
       deliveryPrice={deliveryPrice}
+      card={card}
     />
   );
 }

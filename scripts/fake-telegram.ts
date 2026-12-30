@@ -7,7 +7,7 @@
  *   2. In another terminal, with those variables set (not in `.env`), run
  *      `npm run dev -- --port 3100` or `npm run build` and
  *      `npm start -- --port 3100`.
- *      For the payment add PAYMENT_CARD_NUMBER=8600123412341234 there.
+ *      For the payment, write a card in the settings of the admin panel.
  *   3. Open http://localhost:3190: the chat on the left, the shop on the right,
  *      in a frame, as in Telegram Web. The person at the top is who you are:
  *      a customer, the shop's admin, or somebody else.
@@ -722,8 +722,6 @@ Sayt uchun o'zgaruvchilar (.env ga yozilmaydi):
   TELEGRAM_ADMIN_CHAT_ID=${FAKE_GROUP}
   TELEGRAM_API_ROOT=http://127.0.0.1:${port}
   APP_URL=${shop}
-  PAYMENT_CARD_NUMBER=8600123412341234
-  PAYMENT_CARD_HOLDER=NAMUNA EGASI
 `);
 }
 

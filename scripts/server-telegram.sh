@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# On the demo server: asks for the Telegram settings and the card that customers
-# pay to, writes them into .env and restarts the site. What is typed for the
-# token is not shown and not logged.
+# On the demo server: asks for the Telegram settings, writes them into .env and
+# restarts the site. What is typed for the token is not shown and not logged.
 #
 #   sudo bash /opt/padarka/scripts/server-telegram.sh
 #
@@ -34,21 +33,6 @@ if [ -n "$group" ]; then
   [[ $group =~ ^-?[1-9][0-9]{0,15}$ ]] || { echo "Guruh raqami noto'g'ri, u saqlanmadi."; exit 1; }
   save TELEGRAM_ADMIN_CHAT_ID "$group"
 fi
-
-read -rp "To'lov kartasi raqami, 16 raqam (o'zgartirmaslik uchun Enter): " card
-card=${card//[[:space:]]/}
-if [ -n "$card" ]; then
-  [[ $card =~ ^[0-9]{16}$ ]] || { echo "Karta raqami 16 ta raqam bo'lishi kerak, u saqlanmadi."; exit 1; }
-  save PAYMENT_CARD_NUMBER "$card"
-fi
-
-read -rp "Karta egasi, kartada yozilganidek, masalan ALI VALIYEV (o'zgartirmaslik uchun Enter): " holder
-if [ -n "$holder" ]; then
-  # Nothing that means something in .env, such as quotes, # or $.
-  [[ $holder =~ ^[A-Za-z][A-Za-z\ .-]{1,59}$ ]] || { echo "Ism faqat lotin harflari bilan yozilsin, u saqlanmadi."; exit 1; }
-  save PAYMENT_CARD_HOLDER "$holder"
-fi
-unset card holder
 
 systemctl restart padarka
 for _ in $(seq 20); do

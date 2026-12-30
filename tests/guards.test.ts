@@ -67,32 +67,12 @@ describe("parseEnv", () => {
     ["APP_URL", "http://shop.example"],
     ["APP_URL", "https://shop.example/katalog"],
     ["APP_URL", "https://user:pass@shop.example"],
-    ["PAYMENT_CARD_NUMBER", "8600 1234 1234 123"],
-    ["PAYMENT_CARD_NUMBER", "8600-1234-1234-1234"],
-    ["PAYMENT_CARD_HOLDER", "A".repeat(61)],
     ["TELEGRAM_API_ROOT", "http://evil.example"],
     ["TELEGRAM_API_ROOT", "https://localhost.evil.example"],
   ])("refuses %s=%s without showing the value", (name, value) => {
     const parse = () => parseEnv({ DATABASE_URL, [name]: value });
     expect(parse).toThrow(name);
     expect(parse).not.toThrow(value);
-  });
-
-  it("reads the card with or without spaces, and needs none", () => {
-    for (const number of ["8600 1234 1234 1234", " 8600123412341234 "]) {
-      expect(
-        parseEnv({
-          DATABASE_URL,
-          PAYMENT_CARD_NUMBER: number,
-          PAYMENT_CARD_HOLDER: " ALI VALIYEV ",
-        }),
-      ).toMatchObject({
-        PAYMENT_CARD_NUMBER: "8600123412341234",
-        PAYMENT_CARD_HOLDER: "ALI VALIYEV",
-      });
-    }
-    const without = parseEnv({ DATABASE_URL, PAYMENT_CARD_NUMBER: " " });
-    expect(without.PAYMENT_CARD_NUMBER).toBeUndefined();
   });
 
   it("allows http only next to the local stand-in for Telegram", () => {

@@ -98,6 +98,8 @@ export async function getMessageOrder(db: Db, orderId: number) {
       telegramId: customers.telegramId,
       shopPhone: storeSettings.phone,
       timezone: storeSettings.timezone,
+      cardNumber: storeSettings.cardNumber,
+      cardHolder: storeSettings.cardHolder,
     })
     .from(orders)
     .innerJoin(payments, eq(payments.orderId, orders.id))
@@ -185,10 +187,10 @@ const groupCard = (number: string) => number.replace(/(.{4})(?=.)/g, "$1 ");
 /** What to pay, where to and until when. */
 function howToPay(
   order: MessageOrder,
-  { card }: Pick<Telegram, "card">,
 ): { lines: string[]; buttons: Button[][] } {
   const sum = `💰 ${text.pay.sum}: ${bold(formatPrice(order.total))}`;
-  if (!card) {
+  const { cardNumber, cardHolder } = order;
+  if (!cardNumber) {
     const phone = order.shopPhone && escapeHtml(order.shopPhone);
     return { lines: [sum, "", `📞 ${text.pay.byPhone(phone)}`], buttons: [] };
   }
@@ -196,15 +198,13 @@ function howToPay(
   return {
     lines: [
       sum,
-      `💳 ${text.pay.card}: <code>${groupCard(card.number)}</code>`,
-      ...(card.holder
-        ? [`👤 ${text.pay.holder}: ${bold(card.holder)}`]
-        : []),
+      `💳 ${text.pay.card}: <code>${groupCard(cardNumber)}</code>`,
+      ...(cardHolder ? [`👤 ${text.pay.holder}: ${bold(cardHolder)}`] : []),
       ...(before ? [`⏳ ${text.pay.before}: ${bold(before)}`] : []),
       "",
       `📎 ${text.pay.then}`,
     ],
-    buttons: [[{ text: text.copyCard, copy: card.number }]],
+    buttons: [[{ text: text.copyCard, copy: cardNumber }]],
   };
 }
 
@@ -214,7 +214,7 @@ function howToPay(
  */
 export function customerMessage(
   order: MessageOrder,
-  { appUrl, card }: Pick<Telegram, "appUrl" | "card">,
+  { appUrl }: Pick<Telegram, "appUrl">,
   /** The answer to someone who has just connected the order. */
   { linked = false } = {},
 ): Message {
@@ -255,7 +255,7 @@ export function customerMessage(
           ...followed,
         ]);
       }
-      const pay = howToPay(order, { card });
+      const pay = howToPay(order);
       if (rejected) {
         const { title, reason, text: next } = customer.rejected;
         const again: Button[][] = [

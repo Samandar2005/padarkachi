@@ -1,7 +1,13 @@
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { storeSettings, type WorkingHours } from "@/db/schema";
-import { invalidPaths, MAX_PRICE, phone, type InvalidInput } from "./input";
+import {
+  invalidPaths,
+  MAX_PRICE,
+  phone,
+  singleLine,
+  type InvalidInput,
+} from "./input";
 import { fail, ok, type Result } from "./result";
 
 export type ShopInfo = {
@@ -44,6 +50,12 @@ const day = z.unknown().transform((value, context) => {
   return z.NEVER;
 });
 
+/** Only the form is checked; whose card it is, nobody can tell. */
+const cardNumber = z
+  .string()
+  .transform((value) => value.replace(/\s/g, ""))
+  .pipe(z.string().regex(/^\d{16}$/));
+
 const settingsInput = z.object({
   phone,
   workingHours: z.object({
@@ -56,6 +68,8 @@ const settingsInput = z.object({
     sun: day,
   }),
   deliveryPrice: z.int().min(0).max(MAX_PRICE).nullable(),
+  cardNumber: cardNumber.nullable(),
+  cardHolder: singleLine(2, 60).nullable(),
 });
 
 export async function saveSettings(

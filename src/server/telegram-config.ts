@@ -1,6 +1,5 @@
 import { createHmac } from "node:crypto";
 import { getEnv } from "@/env";
-import { getPaymentCard, type PaymentCard } from "./payment-card";
 
 export type Telegram = {
   token: string;
@@ -13,8 +12,6 @@ export type Telegram = {
   appUrl: string | null;
   /** Only when a local stand-in replaces Telegram. */
   apiRoot: string | undefined;
-  /** What the bot tells customers to pay to. */
-  card: PaymentCard | null;
 };
 
 /** Null while there is no bot token: everything about Telegram is then off. */
@@ -26,7 +23,6 @@ export function getTelegram(): Telegram | null {
     adminChatId: env.TELEGRAM_ADMIN_CHAT_ID ?? null,
     appUrl: env.APP_URL ?? null,
     apiRoot: env.TELEGRAM_API_ROOT,
-    card: getPaymentCard(),
   };
 }
 

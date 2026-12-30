@@ -278,6 +278,14 @@ export const admin = {
     deliveryHelp:
       "Bo‘sh qoldirsangiz, narx telefonda kelishiladi va kuryerga to‘lanadi. 0 yozsangiz, yetkazish bepul.",
     deliveryWrong: "Narxni butun so‘mda yozing yoki bo‘sh qoldiring.",
+    card: "To‘lov kartasi",
+    cardHelp:
+      "Mijozlar pulni shu kartaga o‘tkazadi. Almashtirsangiz, sayt va bot darhol yangisini ko‘rsatadi. Bo‘sh bo‘lsa, to‘lov telefonda kelishiladi.",
+    cardNumber: "Karta raqami",
+    cardWrong: "Karta raqami 16 ta raqamdan iborat bo‘lsin.",
+    cardHolder: "Karta egasi",
+    holderHelp: "Kartada yozilganidek, masalan ALI VALIYEV.",
+    holderWrong: "Karta egasining ismini to‘liq yozing yoki bo‘sh qoldiring.",
     hours: "Ish vaqti",
     hoursHelp: "Yopilish vaqti ochilishdan oldin bo‘lsa, do‘kon yarim tundan keyin yopiladi.",
     dayOff: "Dam olish kuni",

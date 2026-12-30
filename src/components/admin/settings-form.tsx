@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { groupCard } from "@/components/order/order-logic";
 import { showToast } from "@/components/shop/toaster";
 import type { Weekday, WorkingHours } from "@/db/schema";
 import { messages } from "@/messages";
@@ -18,6 +19,8 @@ const text = messages.admin.setting;
 
 const DAYS: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
+const CARD_DIGITS = 16;
+
 type Day = { off: boolean; open: string; close: string };
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -26,6 +29,7 @@ export function SettingsForm(props: {
   phone: string | null;
   workingHours: WorkingHours | null;
   deliveryPrice: number | null;
+  card: { number: string; holder: string | null } | null;
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -33,6 +37,9 @@ export function SettingsForm(props: {
     phone: props.phone ?? "",
     /** Digits; empty when the price is agreed by phone. */
     deliveryPrice: props.deliveryPrice?.toString() ?? "",
+    /** Digits only. */
+    cardNumber: props.card?.number ?? "",
+    cardHolder: props.card?.holder ?? "",
     days: Object.fromEntries(
       DAYS.map((day) => {
         const hours = props.workingHours?.[day];
@@ -83,17 +90,23 @@ export function SettingsForm(props: {
   }
 
   const message = (path: string) =>
-    path === "phone"
-      ? text.phoneWrong
-      : path === "deliveryPrice"
-        ? text.deliveryWrong
-        : text.dayWrong;
+    ({
+      phone: text.phoneWrong,
+      deliveryPrice: text.deliveryWrong,
+      cardNumber: text.cardWrong,
+      cardHolder: text.holderWrong,
+    })[path] ?? text.dayWrong;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
     const wrong: string[] = [];
     if (value.phone.replace(/\D/g, "").length < 9) wrong.push("phone");
+    const holder = value.cardHolder.trim();
+    if (value.cardNumber !== "" && value.cardNumber.length !== CARD_DIGITS) {
+      wrong.push("cardNumber");
+    }
+    if (holder.length === 1) wrong.push("cardHolder");
     for (const day of DAYS) {
       const { off, open, close } = value.days[day];
       if (!off && (!open || !close)) wrong.push(`workingHours.${day}`);
@@ -107,6 +120,8 @@ export function SettingsForm(props: {
       phone: value.phone,
       deliveryPrice:
         value.deliveryPrice === "" ? null : Number(value.deliveryPrice),
+      cardNumber: value.cardNumber || null,
+      cardHolder: holder || null,
       workingHours: Object.fromEntries(
         DAYS.map((day) => {
           const { off, open, close } = value.days[day];
@@ -166,6 +181,46 @@ export function SettingsForm(props: {
             onChange={(deliveryPrice) => {
               change((current) => ({ ...current, deliveryPrice }));
               setErrors((current) => ({ ...current, deliveryPrice: "" }));
+            }}
+          />
+        )}
+      </Field>
+
+      <h2 className="heading">{text.card}</h2>
+      <p className="help">{text.cardHelp}</p>
+      <Field label={text.cardNumber} error={errors.cardNumber}>
+        {(control) => (
+          <input
+            {...control}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="0000 0000 0000 0000"
+            value={groupCard(value.cardNumber)}
+            onChange={(event) => {
+              const cardNumber = event.target.value
+                .replace(/\D/g, "")
+                .slice(0, CARD_DIGITS);
+              change((current) => ({ ...current, cardNumber }));
+              setErrors((current) => ({ ...current, cardNumber: "" }));
+            }}
+          />
+        )}
+      </Field>
+      <Field
+        label={text.cardHolder}
+        help={text.holderHelp}
+        error={errors.cardHolder}
+      >
+        {(control) => (
+          <input
+            {...control}
+            autoComplete="off"
+            maxLength={60}
+            value={value.cardHolder}
+            onChange={(event) => {
+              const cardHolder = event.target.value;
+              change((current) => ({ ...current, cardHolder }));
+              setErrors((current) => ({ ...current, cardHolder: "" }));
             }}
           />
         )}

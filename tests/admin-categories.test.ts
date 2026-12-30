@@ -7,6 +7,7 @@ import {
   saveCategory,
 } from "@/server/admin-categories";
 import { saveProduct } from "@/server/admin-products";
+import { getPaymentCard } from "@/server/payment-card";
 import { getShopInfo, saveSettings } from "@/server/shop";
 import { productInput, untilBlocked, tempUploadDir } from "./admin-fixtures";
 import { addProduct, only } from "./fixtures";
@@ -194,6 +195,8 @@ describe("saveSettings", () => {
           phone: "90 123-45-67",
           workingHours: week,
           deliveryPrice: 30_000,
+          cardNumber: "9860 1234 1234 1234",
+          cardHolder: " ALI  VALIYEV ",
           address: "Yangi",
           timezone: "UTC",
         }),
@@ -203,6 +206,10 @@ describe("saveSettings", () => {
         workingHours: week,
         timezone: "Asia/Tashkent",
         deliveryPrice: 30_000,
+      });
+      expect(await getPaymentCard(db)).toEqual({
+        number: "9860123412341234",
+        holder: "ALI VALIYEV",
       });
       expect(only(await db.select().from(schema.storeSettings)).address).toBe(
         "Eski manzil",
@@ -221,6 +228,8 @@ describe("saveSettings", () => {
           phone: "901234567",
           workingHours,
           deliveryPrice: null,
+          cardNumber: null,
+          cardHolder: null,
         }),
       ).toEqual({ ok: true, value: { status: "ok" } });
       expect((await getShopInfo(db)).workingHours).toEqual(workingHours);
@@ -235,6 +244,8 @@ describe("saveSettings", () => {
           phone,
           workingHours,
           deliveryPrice: null,
+          cardNumber: null,
+          cardHolder: null,
         });
         return result.ok ? null : result.error.fields;
       };

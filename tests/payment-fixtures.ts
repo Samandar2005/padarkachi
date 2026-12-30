@@ -15,13 +15,12 @@ const MINUTE = 60_000;
 export const after = (minutes: number) =>
   new Date(NOW.getTime() + minutes * MINUTE);
 
-/** A bot with a card and no group. Nothing here calls it. */
+/** A bot with no group. Nothing here calls it. */
 export const TELEGRAM: Telegram = {
   token: FAKE_TOKEN,
   adminChatId: null,
   appUrl: "https://shop.test",
   apiRoot: "http://127.0.0.1:1",
-  card: { number: "8600123412341234", holder: "NAMUNA EGASI" },
 };
 
 /** An order made inside Telegram. */

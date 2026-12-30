@@ -1,5 +1,5 @@
 import { runMigrations } from "@/db/migrate";
-import { connectTestClient, getTestDatabaseUrl } from "./test-db";
+import { connectTestClient, getTestDatabaseUrl, TEST_CARD } from "./test-db";
 
 /**
  * Rebuilds the test database from the committed migrations before each run.
@@ -20,6 +20,10 @@ export default async function setup() {
     await client.query("drop schema public cascade");
     await client.query("create schema public");
     await runMigrations(getTestDatabaseUrl());
+    await client.query(
+      "update store_settings set card_number = $1, card_holder = $2",
+      [TEST_CARD.cardNumber, TEST_CARD.cardHolder],
+    );
   } catch (error) {
     await client.end();
     throw error;

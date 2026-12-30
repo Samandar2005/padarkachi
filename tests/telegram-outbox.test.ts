@@ -66,7 +66,6 @@ beforeEach(async () => {
     adminChatId: FAKE_GROUP,
     appUrl: "https://shop.test",
     apiRoot: api.root,
-    card: { number: "8600123412341234", holder: "SOTUVCHI <ISMI>" },
   };
   sender = newSender();
   log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -553,6 +552,19 @@ describe("texts", () => {
       expect(html.isWellFormed()).toBe(true);
     }));
 
+  it("shows the card that is set now, with the holder escaped", () =>
+    withRollback(async (db) => {
+      const { id } = await place(db, AZIZA);
+      await db.update(schema.storeSettings).set({
+        cardNumber: "9860000011112222",
+        cardHolder: "SOTUVCHI <ISMI>",
+      });
+      const { html, buttons } = customerMessage(await load(db, id), telegram);
+      expect(html).toContain("9860 0000 1111 2222");
+      expect(html).toContain("SOTUVCHI &lt;ISMI&gt;");
+      expect(JSON.stringify(buttons)).toContain("9860000011112222");
+    }));
+
   it("tells the customer nothing internal", () =>
     withRollback(async (db) => {
       const { id, input } = await place(db, AZIZA, { note: "Izoh matni" });
@@ -560,8 +572,8 @@ describe("texts", () => {
       const order = await load(db, id);
       for (const status of schema.orderStatus.enumValues) {
         const { html, buttons } = customerMessage(
-          { ...order, status },
-          { appUrl: null, card: null },
+          { ...order, status, cardNumber: null },
+          { appUrl: null },
         );
         expect(html).not.toMatch(/Ichki sabab|Izoh matni|Chilonzor/);
         expect(html).not.toContain(input.phone);

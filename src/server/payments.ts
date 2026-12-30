@@ -13,6 +13,7 @@ import { messages } from "@/messages";
 import type { AdminPaymentPage, PaymentState } from "./admin-types";
 import { invalidPaths, rowId, singleLine, type InvalidInput } from "./input";
 import { moveOrder } from "./order-moves";
+import { getPaymentCard } from "./payment-card";
 import { receiptsByOrder } from "./receipts";
 import { fail, ok, type Result } from "./result";
 import { pageNumber } from "./search";
@@ -32,8 +33,10 @@ const PAY_TIME = 2 * 60 * 60 * 1000;
  * Null when the customer was not told where to pay, or has no bot to send the
  * receipt to: an order is not cancelled for what its customer could not do.
  */
-const payDeadline = (telegram: Telegram | null, now: Date) =>
-  telegram?.card ? new Date(now.getTime() + PAY_TIME) : null;
+async function payDeadline(tx: Db, telegram: Telegram | null, now: Date) {
+  const canPay = telegram !== null && (await getPaymentCard(tx)) !== null;
+  return canPay ? new Date(now.getTime() + PAY_TIME) : null;
+}
 
 /** Call it in the transaction that creates the order. */
 export async function createPayment(
@@ -46,7 +49,7 @@ export async function createPayment(
     orderId: order.id,
     provider: "card_p2p",
     amount: order.total,
-    payBefore: payDeadline(telegram, now),
+    payBefore: await payDeadline(tx, telegram, now),
   });
 }
 
@@ -257,7 +260,10 @@ export async function decidePayment(
     const decided = { decidedAt: now, decidedByAdminId: adminId };
 
     if (decision.action === "reject") {
-      await set({ status: "pending", payBefore: payDeadline(telegram, now) });
+      await set({
+        status: "pending",
+        payBefore: await payDeadline(tx, telegram, now),
+      });
       await tx
         .update(receipts)
         .set({ ...decided, state: "rejected", rejectReason: reason })

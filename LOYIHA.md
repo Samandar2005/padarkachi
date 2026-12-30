@@ -69,7 +69,7 @@ Tekshiruv: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Bir
 
 - 3000-port band bo'lsa, oldingi chatdan qolgan dev server ishlab turgan bo'lishi mumkin.
 - Testlar `padarka_test` bazasini har safar noldan quradi, shuning uchun bir vaqtda bitta `npm test` ishlaydi.
-- Oxirgi natija: 544 ta testning hammasi o'tgan, typecheck, lint va build toza.
+- Oxirgi natija: 541 ta testning hammasi o'tgan, typecheck, lint va build toza.
 
 ## 6. Nima qurilgan
 
@@ -205,7 +205,7 @@ Tun osmoni, oy, pion va ipak lenta. To'liq qoidalar `design/DIZAYN.md` da, tasdi
 - Qaror buyurtma qatori qulfi ostida olinadi: ikki marta bosish, ikki admin, chat va panel birga ham bitta qaror beradi.
 - 2 soatda chek kelmasa, buyurtma o'zi bekor bo'ladi va qoldiq qaytadi. Chek tekshirilayotganda bekor bo'lmaydi.
 - Chek fayli bizda saqlanmaydi, faqat Telegram raqami. Panel uni `/api/admin/receipts/[id]/file` orqali ko'rsatadi, faqat adminga.
-- Karta `.env` da: `PAYMENT_CARD_NUMBER`, `PAYMENT_CARD_HOLDER`. Yozilmasa, sahifa "do'kon qo'ng'iroq qiladi" deydi.
+- Karta raqami va egasi admin panel sozlamalarida (`store_settings.card_number`, `card_holder`): egasi istagan payt o'zi almashtiradi, sayt va bot darhol yangisini ko'rsatadi. Yozilmasa, sahifa "do'kon qo'ng'iroq qiladi" deydi.
 - Yetkazish narxi admin panel sozlamalarida: bo'sh = telefonda kelishiladi, 0 = bepul, son = jamiga qo'shiladi.
 - **Admin Telegram'da:** panelda Sozlamalar → "Mening Telegramim" orqali bir martalik havola bilan ulanadi. Cheklar shaxsiy chatiga ✅/❌ tugmalari bilan keladi, `/tolovlar` navbatni ko'rsatadi, menyu tugmasi boshqaruvni ochadi (`/admin/telegram`). Guruh shart emas.
 - Bot bannerlari: `public/bot`, manbasi `design/bot/banner.html`, yig'ish: `node design/bot/yigish.mjs`.

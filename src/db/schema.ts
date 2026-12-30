@@ -517,6 +517,9 @@ export const storeSettings = pgTable(
     timezone: text("timezone").notNull().default("Asia/Tashkent"),
     /** 0 is free. Null: agreed by phone and paid to the courier. */
     deliveryPrice: money("delivery_price"),
+    /** Customers pay to it: 16 digits. Null: the payment is agreed by phone. */
+    cardNumber: text("card_number"),
+    cardHolder: text("card_holder"),
     /** Which bot has which picture as its profile photo, see `telegram.ts`. */
     botPhoto: text("bot_photo"),
   },
@@ -525,6 +528,10 @@ export const storeSettings = pgTable(
     check(
       "store_settings_delivery_price_not_negative",
       sql`${t.deliveryPrice} >= 0`,
+    ),
+    check(
+      "store_settings_card_number_format",
+      sql`${t.cardNumber} ~ '^[0-9]{16}$'`,
     ),
   ],
 );

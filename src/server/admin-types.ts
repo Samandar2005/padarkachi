@@ -226,6 +226,9 @@ export type SettingsInput = {
   workingHours: WorkingHours;
   /** Whole so'm, 0 is free. Null: the courier's price is agreed by phone. */
   deliveryPrice: number | null;
+  /** Where customers pay to, 16 digits. Null: agreed by phone. */
+  cardNumber: string | null;
+  cardHolder: string | null;
 };
 
 // Telegram of the admins

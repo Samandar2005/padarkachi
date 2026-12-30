@@ -329,7 +329,13 @@ describe("admin API", () => {
       const workingHours = Object.fromEntries(days.map((day) => [day, null]));
       const put = (input: object) =>
         call(settings.PUT as Handler, "PUT", { body: input });
-      const form = { phone: "901234567", workingHours, deliveryPrice: 25_000 };
+      const form = {
+        phone: "901234567",
+        workingHours,
+        deliveryPrice: 25_000,
+        cardNumber: null,
+        cardHolder: null,
+      };
       expect(await put(form)).toEqual({ code: 200, body: { status: "ok" } });
       expect(await getShopInfo(db)).toMatchObject({ deliveryPrice: 25_000 });
       for (const deliveryPrice of [0, null]) {
@@ -344,6 +350,12 @@ describe("admin API", () => {
         expect(await put({ ...form, deliveryPrice })).toEqual({
           code: 400,
           body: error("invalid_input", { fields: ["deliveryPrice"] }),
+        });
+      }
+      for (const cardNumber of [undefined, "", "8600 1234", "8600-1234-1234-1234"]) {
+        expect(await put({ ...form, cardNumber })).toEqual({
+          code: 400,
+          body: error("invalid_input", { fields: ["cardNumber"] }),
         });
       }
     }));

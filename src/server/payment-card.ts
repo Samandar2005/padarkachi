@@ -1,4 +1,5 @@
-import { getEnv } from "@/env";
+import type { Db } from "@/db/client";
+import { storeSettings } from "@/db/schema";
 
 export type PaymentCard = {
   /** Sixteen digits without spaces. */
@@ -7,7 +8,12 @@ export type PaymentCard = {
 };
 
 /** Where customers send the money; null while the owner has not set a card. */
-export function getPaymentCard(): PaymentCard | null {
-  const { PAYMENT_CARD_NUMBER: number, PAYMENT_CARD_HOLDER: holder } = getEnv();
-  return number ? { number, holder: holder ?? null } : null;
+export async function getPaymentCard(db: Db): Promise<PaymentCard | null> {
+  const [shop] = await db
+    .select({
+      number: storeSettings.cardNumber,
+      holder: storeSettings.cardHolder,
+    })
+    .from(storeSettings);
+  return shop?.number ? { number: shop.number, holder: shop.holder } : null;
 }
